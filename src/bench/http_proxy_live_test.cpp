@@ -151,7 +151,7 @@ struct WinHttpHandle {
 
 Reply Fetch(const wchar_t* host, const wchar_t* path) {
     Reply reply;
-    WinHttpHandle session{OpenPulseWinHttpSession(L"PulseProxyLiveTest")};
+    WinHttpHandle session{pulse::app::OpenPulseWinHttpSession(L"PulseProxyLiveTest")};
     if (!session.value) {
         reply.error = GetLastError();
         return reply;
