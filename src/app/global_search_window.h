@@ -49,6 +49,7 @@ struct GlobalSearchContext {
     bool positioned = false;
     int x = 0, y = 0;                         // screen pixels; negative monitor coordinates are valid
     int width = 0, height = 0;                  // DIP; 0 = default
+    bool privacy_mode = false;
 };
 struct GlobalSearchEvents {
     // After hiding the popup; true means the host owns this open request.

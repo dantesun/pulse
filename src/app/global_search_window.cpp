@@ -1616,6 +1616,7 @@ struct GlobalSearchWindow::Impl {
         ComPtr<IFileOpenDialog> dialog;
         if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return;
         DWORD options = 0; dialog->GetOptions(&options);
+        if (context.privacy_mode) options |= FOS_DONTADDTORECENT;
         dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
         dialog->SetTitle(Text(StringId::GlobalSearchPickPlace).c_str());
         if (FAILED(dialog->Show(hwnd))) return;

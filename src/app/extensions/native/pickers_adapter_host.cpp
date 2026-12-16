@@ -127,6 +127,7 @@ struct PickerHostDispatcher : std::enable_shared_from_this<PickerHostDispatcher>
         }
 
         ui::FolderPickerSpec picker;
+        picker.privacy_mode = app->appPrefs.privacy_mode;
         app::ApplyPickerAppearanceToSpec(app::PickerAppearanceFromPrefs(app->appPrefs), picker);
         picker.mode = job.spec.kind == PickerRequestKind::SaveFile ? ui::PickerMode::Save
             : job.spec.kind == PickerRequestKind::PickFolders ? ui::PickerMode::Folder

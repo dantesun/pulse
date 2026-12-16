@@ -7419,3 +7419,5 @@ EjectEndUnavailable	IDS_EJECT_END_UNAVAILABLE	8892	无法安全结束此进程�
 EjectShowOwners	IDS_EJECT_SHOW_OWNERS	8893	查看全部进程	View all processes	檢視全部處理程序
 ShortcutPreviousTab	IDS_SHORTCUT_PREVIOUS_TAB	8894	上一个标签页	Previous Tab	上一個分頁
 ShortcutNextTab	IDS_SHORTCUT_NEXT_TAB	8895	下一个标签页	Next Tab	下一個分頁
+SettingsPrivacyMode	IDS_SETTINGS_PRIVACY_MODE	8896	隐私模式	Privacy mode
+SettingsPrivacyModeDesc	IDS_SETTINGS_PRIVACY_MODE_DESC	8897	隐私模式：不记录打开的文件、访问的文件夹、搜索、选择位置、跳转、最近标签和网络访问历史；已有记录保留至手动清除。开启时不将文件操作结果写入 Windows 推荐项目。	Privacy mode: stops recording opened files, visited folders, searches, chosen locations, jumps, recent tags, and network visits. Existing history stays until cleared manually. When enabled, file dialog results are not added to Windows recommended items.

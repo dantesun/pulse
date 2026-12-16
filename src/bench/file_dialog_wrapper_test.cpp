@@ -970,6 +970,57 @@ int main(int argc, char** argv) {
         Check(FAILED(show_hr) && terminal.failure_phase == FileDialogShowFailurePhase::ShellItemMaterializeFailed,
               "bridge Open materialization failure reports ShellItemMaterializeFailed");
     }
+    {
+        // Privacy mode off keeps the caller's Recent-item behavior unchanged.
+        Counters counts;
+        auto services = Services(counts, false);
+        services.show_native = [&](IFileDialog* native, HWND) {
+            FILEOPENDIALOGOPTIONS native_options = 0;
+            Check(SUCCEEDED(native->GetOptions(&native_options)) && !(native_options & FOS_DONTADDTORECENT),
+                "privacy off native options do not inject FOS_DONTADDTORECENT");
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        };
+        auto dialog = Make(services);
+        Check(dialog && SUCCEEDED(dialog->SetOptions(DefaultDialogOptions(DialogFactory::Open))),
+            "privacy off configures caller options");
+        Check(dialog && dialog->Show(nullptr) == HRESULT_FROM_WIN32(ERROR_CANCELLED) && counts.native == 1 && counts.bridge == 0,
+            "privacy off retains native fallback");
+    }
+    {
+        // Privacy mode on injects and hides the native option without attributing accepted results.
+        Counters counts;
+        auto services = Services(counts, false);
+        services.privacy_mode = true;
+        services.show_native = [&](IFileDialog* native, HWND) {
+            FILEOPENDIALOGOPTIONS native_options = 0;
+            Check(SUCCEEDED(native->GetOptions(&native_options)) && (native_options & FOS_DONTADDTORECENT),
+                "privacy on native options inject FOS_DONTADDTORECENT");
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        };
+        auto dialog = Make(services);
+        Check(dialog && dialog->Show(nullptr) == HRESULT_FROM_WIN32(ERROR_CANCELLED), "privacy on native fallback completes");
+    }
+    for (const bool privacy : {false, true}) {
+        Counters counts; counts.result = wire::Status::Accepted; counts.paths = {U16(fixture)};
+        auto services = Services(counts, true);
+        services.privacy_mode = privacy;
+        services.access_policy = AccessPolicy::LocalOpenV1;
+        int recent_calls = 0;
+        services.add_recent_doc = [&](IShellItem* item) { if (item) ++recent_calls; };
+        auto dialog = Make(services);
+        ComPtr<IShellItem> folder_item;
+        Check(SUCCEEDED(CreatePickerShellItem(wire::Operation::PickFolder, folder.wstring(), &folder_item)),
+            "privacy accepted-result fixture resolves folder");
+        Check(dialog && SUCCEEDED(dialog->SetOptions(DefaultDialogOptions(DialogFactory::Open))) &&
+              SUCCEEDED(dialog->SetFolder(folder_item.Get())), "privacy accepted-result dialog configured");
+        FILEOPENDIALOGOPTIONS observed = 0;
+        Check(dialog && SUCCEEDED(dialog->GetOptions(&observed)) && !(observed & FOS_DONTADDTORECENT),
+            "privacy mode leaves caller-visible options unchanged");
+        const HRESULT shown = dialog ? dialog->Show(nullptr) : E_FAIL;
+        Check(SUCCEEDED(shown) && counts.bridge == 1 && counts.native == 0 && recent_calls == (privacy ? 0 : 1),
+            privacy ? "privacy on suppresses accepted result attribution" : "privacy off attributes accepted result",
+            shown);
+    }
     Check(DeleteFileW(fixture.c_str()) != FALSE && RemoveDirectoryW(folder.c_str()) != FALSE, "wrapper fixtures cleaned up");
     CoUninitialize();
     std::cout << "Checks: " << checks << ", failures: " << failures << '\n';

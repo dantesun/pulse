@@ -126,6 +126,7 @@ GlobalSearchContext MakeGlobalSearchContext(const AppState& s) {
     context.positioned = s.appPrefs.global_search_positioned;
     context.x = s.appPrefs.global_search_x;
     context.y = s.appPrefs.global_search_y;
+    context.privacy_mode = s.appPrefs.privacy_mode;
     return context;
 }
 
@@ -227,7 +228,7 @@ GlobalSearchEvents MakeGlobalSearchEvents(AppState& s) {
         // count for the ranking.
         const bool program = app::IsAppPath(path);
         if (!program) RecordRecentOpen(*window, path, directory ? app::PlaceItemKind::Folder : app::PlaceItemKind::File);
-        if (directory || program) core->jumpHistory->Record(path, {});
+        if ((directory || program) && !window->appPrefs.privacy_mode) core->jumpHistory->Record(path, {});
         if (const auto history = GlobalSearchHandoffPath(search); !history.empty()) RecordSearchHistory(*window, history);
     };
     return events;
@@ -253,7 +254,7 @@ void ApplyGlobalSearchSettings(AppState& s) {
     // Kept in memory only when prefs are not saved.
     if (!s.core.jumpHistory->IsOpen())
         s.core.jumpHistory->Open(s.appPrefs.persist ? app::GetPulseDataDir() + L"\\jump_history.tsv" : std::wstring{});
-    s.core.jumpHistory->SetEnabled(s.appPrefs.jump_history);
+    s.core.jumpHistory->SetEnabled(s.appPrefs.jump_history && !s.appPrefs.privacy_mode);
     s.core.dialogJump.SetHistory(s.core.jumpHistory);
     {
         const bool space_allowed = !s.isolatedTest ||
@@ -353,7 +354,7 @@ void PublishPickerPlaces(AppState& s, bool force) {
     snapshot.jump_policy_available = true;
     snapshot.save_followup_available = true;
     snapshot.auto_jump = window->appPrefs.dialog_jump_auto;
-    snapshot.remember = window->appPrefs.jump_history;
+    snapshot.remember = window->appPrefs.jump_history && !window->appPrefs.privacy_mode;
     snapshot.pinyin = window->appPrefs.search_pinyin;
     snapshot.index = window->appPrefs.search_enabled;
     snapshot.endpoint = s.core.host.Hwnd();
@@ -400,7 +401,7 @@ void SendDialogJumpContext(AppState& s) {
     context.accent = window->accentColor;
     context.pinyin = window->appPrefs.search_pinyin;
     context.index = window->appPrefs.search_enabled;
-    context.remember = window->appPrefs.jump_history;
+    context.remember = window->appPrefs.jump_history && !window->appPrefs.privacy_mode;
     context.auto_jump = window->appPrefs.dialog_jump_auto;
     s.core.dialogJump.SetContext(std::move(context));
 }

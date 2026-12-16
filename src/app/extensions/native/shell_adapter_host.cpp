@@ -458,7 +458,7 @@ ShellBackend MakeShellBackend(HWND owner) {
         std::vector<app::TagAdsUpdate> updates;
         if (app->core.places.SetTagsBatch(canonical_id, {norm}, tagged, &updates)) {
             QueueTagAds(*app, std::move(updates));
-            if (tagged) {
+            if (tagged && !app->appPrefs.privacy_mode) {
                 auto& recent = app->appPrefs.recent_tags;
                 std::erase(recent, canonical_id);
                 recent.insert(recent.begin(), canonical_id);

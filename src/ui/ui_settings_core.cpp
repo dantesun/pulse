@@ -1748,6 +1748,7 @@ void MainRenderer::DrawSettingsCore(const WindowViewModel& vm, const D2D1_RECT_F
             dim_end(dim);
         }
         toggle(lay.recent_items_row,I::SettingsRecentItems,I::SettingsRecentItemsDesc,L"\xE8A5",vm.settings_recent_items_enabled,86);
+        toggle(lay.privacy_mode_row,I::SettingsPrivacyMode,I::SettingsPrivacyModeDesc,L"\xE72E",vm.settings_privacy_mode,94);
         // 网络位置.
         toggle(lay.lan_discovery_row,I::SettingsLanDiscovery,I::SettingsLanDiscoveryDesc,L"\xE701",vm.settings_lan_discovery,40);
         {

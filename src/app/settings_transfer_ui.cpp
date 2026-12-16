@@ -152,7 +152,7 @@ void ExportSettings(AppState& s) {
     swprintf_s(name, L"%s %04u-%02u-%02u.json", l10n::Get(StringId::ExportSettingsFileName).c_str(),
                now.wYear, now.wMonth, now.wDay);
     std::wstring file;
-    if (!PickJsonFile(s.hwnd, true, name, file)) return;
+    if (!PickJsonFile(s, true, name, file)) return;
     app::SettingsTask task{app::SettingsTaskKind::SettingsExport};
     task.path = std::move(file);
     task.key = std::to_wstring(choice.categories);
@@ -161,7 +161,7 @@ void ExportSettings(AppState& s) {
 
 void ImportSettings(AppState& s) {
     std::wstring file;
-    if (!PickJsonFile(s.hwnd, false, nullptr, file)) return;
+    if (!PickJsonFile(s, false, nullptr, file)) return;
     // A settings file is a few hundred KB at most; it is read here, like
     // 导入别名, so the questions follow without a round trip. The task reads
     // it again when it stages the import.

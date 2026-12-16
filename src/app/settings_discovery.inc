@@ -19,7 +19,7 @@ constexpr I kSceneOptions[][9] = {
     {I::StartupDialogsTitle, I::DialogJumpBar, I::DialogJumpAuto, I::SettingsOpenFolders, I::SettingsExternalOpen},
     {I::SettingsDefaultManager, I::SettingsOpenFolders, I::SettingsWinE, I::SettingsThisPc,
      I::SettingsExternalOpen, I::StartupDialogsTitle},
-    {I::SettingsRecentItems, I::JumpHistory, I::SettingsNetworkRecent, I::SettingsClearNetwork},
+    {I::SettingsRecentItems, I::SettingsPrivacyMode, I::JumpHistory, I::SettingsNetworkRecent, I::SettingsClearNetwork},
     {I::SettingsLaunch, I::SettingsStartInTray, I::SettingsKeepRunning, I::SettingsNotifyIcon},
     {I::LayoutRowCommands, I::UilToolbarLabels, I::LayoutRowSidebar, I::LayoutTglStatus, I::SettingsRowHeight},
     {I::PreviewTrigger, I::HoverDelay, I::CardSize, I::HoldPreviewTitle, I::PreviewSizeTitle, I::PreviewPacks},

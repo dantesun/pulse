@@ -622,7 +622,7 @@ bool ToggleTagForSelection(AppState& s, const app::TagId& tag_id,
     std::vector<app::TagAdsUpdate> updates;
     if (!s.places.SetTagsBatch(tag_id, paths, add, &updates)) return false;
     QueueTagAds(s, std::move(updates));
-    if (add) {
+    if (add && !s.appPrefs.privacy_mode) {
         // The tag panel's 最近用过: newest first, five at most.
         auto& recent = s.appPrefs.recent_tags;
         std::erase(recent, tag_id);
@@ -1896,6 +1896,10 @@ static void PickFolderCoverOfSelection(AppState& s) {
     IFileOpenDialog* dlg = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_IFileOpenDialog,
                                 reinterpret_cast<void**>(&dlg))) || !dlg) return;
+    if (s.appPrefs.privacy_mode) {
+        DWORD options = 0;
+        if (SUCCEEDED(dlg->GetOptions(&options))) dlg->SetOptions(options | FOS_DONTADDTORECENT);
+    }
     const std::wstring images = l10n::Get(l10n::StringId::PickerPictures);
     const COMDLG_FILTERSPEC spec{images.c_str(),
         L"*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.webp;*.tif;*.tiff;*.heic;*.heif;*.avif;*.ico;"
@@ -6833,7 +6837,8 @@ void ShowSearchFilterMenu(AppState& s, int chip, RECT control_rect) {
 }
 
 // Windows' own JSON file dialog (导出别名 / 导入别名, 标签库).
-bool PickJsonFile(HWND owner, bool save, const wchar_t* file_name, std::wstring& out) {
+bool PickJsonFile(AppState& s, bool save, const wchar_t* file_name, std::wstring& out) {
+    const HWND owner = s.hwnd;
     IFileDialog* dlg = nullptr;
     const HRESULT hr = save
         ? CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, IID_IFileSaveDialog,
@@ -6841,6 +6846,10 @@ bool PickJsonFile(HWND owner, bool save, const wchar_t* file_name, std::wstring&
         : CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_IFileOpenDialog,
                            reinterpret_cast<void**>(&dlg));
     if (FAILED(hr) || !dlg) return false;
+    if (s.appPrefs.privacy_mode) {
+        DWORD options = 0;
+        if (SUCCEEDED(dlg->GetOptions(&options))) dlg->SetOptions(options | FOS_DONTADDTORECENT);
+    }
     const COMDLG_FILTERSPEC spec{L"JSON", L"*.json"};
     dlg->SetFileTypes(1, &spec);
     dlg->SetDefaultExtension(L"json");
@@ -6956,13 +6965,13 @@ void ShowAliasManager(AppState& s) {
         }
         if (cmd == app::CmdExportAliases) {
             std::wstring file;
-            if (PickJsonFile(s.hwnd, true, L"pulse-aliases.json", file) && !app::AliasStore::Instance().ExportTo(file))
+            if (PickJsonFile(s, true, L"pulse-aliases.json", file) && !app::AliasStore::Instance().ExportTo(file))
                 MessageBeep(MB_ICONWARNING);
             return;
         }
         if (cmd == app::CmdImportAliases) {
             std::wstring file;
-            if (!PickJsonFile(s.hwnd, false, nullptr, file)) return;
+            if (!PickJsonFile(s, false, nullptr, file)) return;
             if (app::AliasStore::Instance().ImportFrom(file) < 0) {
                 MessageBeep(MB_ICONWARNING);
                 return;
@@ -7230,6 +7239,7 @@ static ui::FolderPickerSpec MakePickerSpec(const AppState& s, ui::PickerMode mod
     ui::FolderPickerSpec spec;
     spec.mode = mode;
     spec.persist_layout = true;  // size, folds and section order, as the takeover dialogs keep them
+    spec.privacy_mode = s.appPrefs.privacy_mode;
     app::ApplyPickerAppearanceToSpec(app::PickerAppearanceFromPrefs(s.appPrefs), spec);
     return spec;
 }
@@ -7258,10 +7268,12 @@ bool PickFolder(AppState& s, std::wstring& path, const wchar_t* title, std::wstr
     ui::FolderPickerSpec spec = MakePickerSpec(s, ui::PickerMode::Folder);
     spec.title = title ? title : L"";
     // Empty when this entry point has no history: the picker's last folder.
-    spec.initial_path = initial.empty() ? std::wstring(s.appPrefs.PickerFolder(history_key))
-                                        : std::wstring(initial);
+    // Privacy mode neither reads nor updates picker history.
+    spec.initial_path = initial.empty()
+        ? (s.appPrefs.privacy_mode ? std::wstring{} : std::wstring(s.appPrefs.PickerFolder(history_key)))
+        : std::wstring(initial);
     if (!ui::ShowFolderPicker(s.hwnd, spec, s.darkMode, s.accentColor, path)) return false;
-    if (!path.empty() && s.appPrefs.RememberPickerFolder(history_key, path)) s.appPrefs.Save();
+    if (!s.appPrefs.privacy_mode && !path.empty() && s.appPrefs.RememberPickerFolder(history_key, path)) s.appPrefs.Save();
     return true;
 }
 
@@ -7672,6 +7684,10 @@ void ApplySettingsEffects(AppState& s, app::SettingsEffect effects) {
         s.tray_controller.SetVisible(WantsTrayIcon(s, s.hidden_to_tray));
     if (app::HasEffect(effects, app::SettingsEffect::GlobalSearch))
         ApplyGlobalSearchSettings(s);
+    if (app::HasEffect(effects, app::SettingsEffect::PrivacyMode)) {
+        PublishPickerPlaces(s, true);
+        SendDialogJumpContext(s);
+    }
     if (app::HasEffect(effects, app::SettingsEffect::StatusBarPerformance))
         s.showFps = s.forceStatusPerformance || s.appPrefs.show_status_performance;
     if (app::HasEffect(effects, app::SettingsEffect::Language)) {
@@ -8230,7 +8246,7 @@ std::wstring BuildFactoryThemeLayoutProfile() {
 namespace {
 void ExportUiProfile(AppState& s) {
     std::wstring file;
-    if (!PickJsonFile(s.hwnd, true, L"Pulse-ui.json", file)) return;
+    if (!PickJsonFile(s, true, L"Pulse-ui.json", file)) return;
     if (!pulse::WriteUtf8FileAtomic(file, BuildUiProfile(s) + L"\n")) MessageBeep(MB_ICONWARNING);
 }
 
@@ -8536,7 +8552,7 @@ void ApplyFactoryThemeLayout(AppState& s) {
 namespace {
 void ImportUiProfile(AppState& s) {
     std::wstring file, text;
-    if (!PickJsonFile(s.hwnd, false, nullptr, file)) return;
+    if (!PickJsonFile(s, false, nullptr, file)) return;
     if (!pulse::ReadUtf8File(file, text)) text.clear();
     // A layout pack's manifest.json: its first contributes.layouts profile, as
     // the extension host reads it; a pack from the first export names a file.

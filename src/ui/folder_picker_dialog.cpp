@@ -440,6 +440,7 @@ public:
         dark_ = dark;
         accent_ = accent;
         spec_ = spec;
+        privacy_mode_ = spec.privacy_mode;
         if (spec.browser_columns) columns_ = *spec.browser_columns;
         if (spec.explicit_details_columns || spec.details_columns)
             columns_.details_columns = NormalizeDetailsColumns(spec.details_columns);
@@ -501,7 +502,7 @@ public:
             options_.category_of = MakeCategoryOf();
             FILETIME now{}; GetSystemTimeAsFileTime(&now);
             opened_at_ = (static_cast<uint64_t>(now.dwHighDateTime) << 32) | now.dwLowDateTime;
-            if (persist_layout_) { try { options_.new_since = picker_layout::LoadLastOpened(static_cast<int>(mode_)); } catch (...) { } }
+            if (persist_layout_ && !privacy_mode_) { try { options_.new_since = picker_layout::LoadLastOpened(static_cast<int>(mode_)); } catch (...) { } }
         }
         if (persist_layout_) {
             try { picker_flags_ = saved_flags_ = picker_layout::LoadFlags(static_cast<int>(mode_)); } catch (...) { }
@@ -534,7 +535,7 @@ public:
         // not editable address-bar input (e.g. a literal %NAME% directory).
         std::wstring start = spec.validate_local_save_access_v1
             ? spec.initial_path : NormalizePickerInput(spec.initial_path);
-        if (start.empty()) start = g_last_folder[mode_index_];
+        if (start.empty() && !privacy_mode_) start = g_last_folder[mode_index_];
         if (start.empty()) start = fallback_;
         scale_ = static_cast<float>(pulse::compat::WindowDpi(owner_ ? owner_ : GetDesktopWindow()))
                / 96.0f;
@@ -1272,7 +1273,7 @@ private:
     void LoadSavedFormats() {
         saved_format_patterns_.clear();
         saved_formats_.clear();
-        if (!persist_layout_ || mode_ != PickerMode::Save) return;
+        if (privacy_mode_ || !persist_layout_ || mode_ != PickerMode::Save) return;
         try { saved_format_patterns_ = picker_layout::LoadRecentFormats(static_cast<int>(mode_)); } catch (...) { return; }
         for (const auto& pattern : saved_format_patterns_)
             for (size_t i = 0; i < options_.filters.size(); ++i)
@@ -1283,7 +1284,7 @@ private:
     }
 
     void SaveUsedFormat() noexcept {
-        if (!persist_layout_ || mode_ != PickerMode::Save || result_.empty() || options_.filter_index >= options_.filters.size()) return;
+        if (privacy_mode_ || !persist_layout_ || mode_ != PickerMode::Save || result_.empty() || options_.filter_index >= options_.filters.size()) return;
         const auto& used = options_.filters[options_.filter_index];
         if (PickerFilterIsAny(used) || used.pattern.empty()) return;
         try {
@@ -2030,8 +2031,10 @@ private:
         result_ = std::move(validation->paths);
         archive_delivery_ = std::move(validation->archive_delivery);
         archive_source_ = std::move(validation->archive_source);
-        g_last_folder[mode_index_] = !archive_source_.empty() ? PickerParent(archive_source_)
-            : current_.empty() ? PickerParent(result_.front()) : current_;
+        if (!privacy_mode_) {
+            g_last_folder[mode_index_] = !archive_source_.empty() ? PickerParent(archive_source_)
+                : current_.empty() ? PickerParent(result_.front()) : current_;
+        }
         g_last_view[mode_index_] = view_mode_;
         done_ = true;
         PostMessageW(hwnd_, WM_NULL, 0, 0);
@@ -2092,7 +2095,7 @@ private:
         layout_saved_ = true;
         if (persist_layout_) {
             SaveUsedFormat();
-            if (opened_at_) { try { picker_layout::SaveLastOpened(static_cast<int>(mode_), opened_at_); } catch (...) { } }
+            if (opened_at_ && !privacy_mode_) { try { picker_layout::SaveLastOpened(static_cast<int>(mode_), opened_at_); } catch (...) { } }
             if (picker_flags_ != saved_flags_) { try { picker_layout::SaveFlags(static_cast<int>(mode_), picker_flags_); } catch (...) { } }
         }
         try {
@@ -11588,7 +11591,7 @@ private:
     bool sidebar_tip_shown_ = false;
     POINT hover_point_{};
     picker_layout::State layout_settings_;
-    bool persist_layout_=false, layout_shown_=false, layout_captured_=false, layout_saved_=false;
+    bool persist_layout_=false, layout_shown_=false, layout_captured_=false, layout_saved_=false, privacy_mode_=false;
     bool sidebar_resizing_=false;
     int column_resizing_=-1;
     std::wstring error_;

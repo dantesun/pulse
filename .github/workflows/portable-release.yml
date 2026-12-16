@@ -14,7 +14,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  integration-tests:
+    uses: ./.github/workflows/integration-tests.yml
+
   build-portable:
+    needs: integration-tests
     runs-on: windows-2022
     timeout-minutes: 120
     defaults:
@@ -107,6 +111,15 @@ jobs:
             "http_proxy": "http://127.0.0.1:7890" (or "host:port").
           When set, all Pulse WinHTTP requests use that HTTP proxy and do not use
           the Windows system proxy. SOCKS5 is not supported by WinHTTP.
+
+          Privacy mode:
+          - Enable Privacy mode in Settings > File operations to stop recording
+            opened files, visited folders, searches, chosen locations, jumps,
+            recent tags, and network visits in Pulse. Existing history stays
+            until cleared manually.
+          - While Privacy mode is on, file dialog results are not added to
+            Windows recommended items. Turning it off restores the normal
+            Windows behavior.
           "@ | Set-Content -LiteralPath (Join-Path $stage 'PORTABLE-README.txt') -Encoding utf8
           $zip = "dist/$name.zip"
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
@@ -138,7 +151,7 @@ jobs:
             & gh release upload $tag $zip.FullName $hash --clobber
           } else {
             & gh release create $tag $zip.FullName $hash `
-              --title "Pulse $version portable (custom HTTP proxy)" `
-              --notes "Portable Windows x64 build from this fork. Adds an independent HTTP proxy configuration (PULSE_HTTP_PROXY env var or packs.json http_proxy) for all Pulse WinHTTP requests; the Windows system proxy is not used when configured. See PORTABLE-README.txt in the ZIP."
+              --title "Pulse $version portable (custom HTTP proxy, privacy mode)" `
+              --notes "Portable Windows x64 build from this fork. Includes the independent HTTP proxy configuration and Privacy mode. Privacy mode stops Pulse history recording and, while enabled, prevents file dialog results from being added to Windows recommended items. This release is published after the Windows integration tests pass. See PORTABLE-README.txt in the ZIP."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Publishing the portable release failed' }

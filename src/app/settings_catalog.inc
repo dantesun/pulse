@@ -191,6 +191,8 @@ constexpr SettingDestination destinations[] = {
     {I::SettingsRecentItems, 12, 0, I::SettingsRecentItemsDesc, {},
         L"最近文件|最近打开|历史记录|不留痕迹|清除记录|隐私|最近檔案|最近使用的檔案|最近開啟|recent files|recent items|history|"
         L"privacy|zuijinwenjian|zjwj"},
+    {I::SettingsPrivacyMode, 12, 0, I::SettingsPrivacyModeDesc, {},
+        L"隐私模式|无痕|不记录历史|不记录最近|privacy mode|private|incognito|yin simoshi"},
     {I::NetworkShowHiddenShares, 12, 0, {}, I::SidebarNetworkLocations},
     {I::SettingsClearNetwork, 12, 0, I::SettingsClearNetworkDesc, I::SidebarNetworkLocations,
         L"清除网络记录|清理网络缓存|clear network history"},

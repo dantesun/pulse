@@ -197,7 +197,14 @@ class FileDialog final : public IFileOpenDialog, public IFileSaveDialog, public 
 public:
     FileDialog(DialogFactory factory, ComPtr<IFileDialog> native, ComPtr<IFileDialog2> native2, FileDialogBridgeServices services)
         : factory_(factory), native_(std::move(native)), native2_(std::move(native2)), services_(std::move(services)), thread_(GetCurrentThreadId()),
-          event_owner_(std::make_shared<detail::FileDialogEventOwner>()) { event_owner_->dialog = Identity(); if (services_.resolve_on_show) ObserveNativeReason("early-wrapper-created"); }
+          event_owner_(std::make_shared<detail::FileDialogEventOwner>()) { event_owner_->dialog = Identity(); if (services_.resolve_on_show) ObserveNativeReason("early-wrapper-created");
+          FILEOPENDIALOGOPTIONS initial = 0;
+          if (SUCCEEDED(native_->GetOptions(&initial))) {
+              caller_requested_dont_add_ = (initial & FOS_DONTADDTORECENT) != 0;
+              // Privacy mode stops Pulse dialogs from contributing entries to Windows' Recent / recommended items.
+              if (services_.privacy_mode && !caller_requested_dont_add_) native_->SetOptions(initial | FOS_DONTADDTORECENT);
+          }
+          }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** output) override {
         if (!output) return E_POINTER;
         *output = nullptr;
@@ -802,8 +809,11 @@ public:
                 if (result_native_options_ & FOS_PICKFOLDERS) browsed_folder_ = inprocess_->AcceptedFolder();
                 const auto slash = path.find_last_of(L"\\/");
                 if (result_count_ == 1) returned_name_ = path.substr(slash == std::wstring::npos ? 0 : slash + 1);
-                if (decision.effective_options && !(*decision.effective_options & FOS_DONTADDTORECENT)) {
-                    for (DWORD i = 0; i < result_count_; ++i) { ComPtr<IShellItem> recent; if (SUCCEEDED(items_->GetItemAt(i, &recent))) SHAddToRecentDocs(SHARD_SHELLITEM, recent.Get()); }
+                if (!services_.privacy_mode && decision.effective_options && !(*decision.effective_options & FOS_DONTADDTORECENT)) {
+                    for (DWORD i = 0; i < result_count_; ++i) {
+                        ComPtr<IShellItem> recent;
+                        if (SUCCEEDED(items_->GetItemAt(i, &recent))) AddAcceptedToRecent(recent.Get());
+                    }
                 }
                 if (client_state_ && client_guid_) {
                     ComPtr<IShellItem> parent;
@@ -907,12 +917,14 @@ public:
             result_count_ = paths.size();
             items_ = std::move(items); item_ = std::move(item);
             if (bridge_request) {
-                // As the in-process route after acceptance: every result goes
-                // to Recent unless excluded, and the client folder is remembered.
+                // Unless privacy mode or FOS_DONTADDTORECENT excludes it, accepted results are attributed.
                 result_native_options_ = bridge_native_options;
                 readonly_properties_result_ = decision.require_unencrypted_save;
-                if (decision.effective_options && !(*decision.effective_options & FOS_DONTADDTORECENT)) {
-                    for (DWORD i = 0; i < result_count_; ++i) { ComPtr<IShellItem> recent; if (SUCCEEDED(items_->GetItemAt(i, &recent))) SHAddToRecentDocs(SHARD_SHELLITEM, recent.Get()); }
+                if (!services_.privacy_mode && decision.effective_options && !(*decision.effective_options & FOS_DONTADDTORECENT)) {
+                    for (DWORD i = 0; i < result_count_; ++i) {
+                        ComPtr<IShellItem> recent;
+                        if (SUCCEEDED(items_->GetItemAt(i, &recent))) AddAcceptedToRecent(recent.Get());
+                    }
                 }
                 if (client_state_ && client_guid_) {
                     ComPtr<IShellItem> parent;
@@ -924,10 +936,9 @@ public:
                 return S_OK;
             }
             if (decision.supported_access_policy == AccessPolicy::LocalOpenV1 && decision.effective_options &&
-                !(*decision.effective_options & FOS_DONTADDTORECENT)) {
-                // Caller-side attribution. This void public API has no HRESULT;
-                // do not claim to reproduce private dialog folder persistence.
-                SHAddToRecentDocs(SHARD_SHELLITEM, item_.Get());
+                !(*decision.effective_options & FOS_DONTADDTORECENT) && !services_.privacy_mode) {
+                // Caller-side attribution; never added in privacy mode.
+                AddAcceptedToRecent(item_.Get());
             }
             return S_OK;
         } catch (const std::bad_alloc&) {
@@ -1021,12 +1032,20 @@ public:
     }
     HRESULT STDMETHODCALLTYPE SetOptions(FILEOPENDIALOGOPTIONS options) override {
         if (const auto hr = Mutable(); FAILED(hr)) return hr;
-        SetterCall call; call.setting = Setting::Options; call.value = options; call.native_result = native_->SetOptions(options);
+        // Keep the caller's option history for routing decisions. In privacy mode
+        // native fallback must not add accepted results to Windows Recent / recommended items.
+        const FILEOPENDIALOGOPTIONS native_options = options | (services_.privacy_mode ? FOS_DONTADDTORECENT : 0);
+        const HRESULT native_hr = native_->SetOptions(native_options);
+        if (SUCCEEDED(native_hr)) caller_requested_dont_add_ = (options & FOS_DONTADDTORECENT) != 0;
+        SetterCall call; call.setting = Setting::Options; call.value = options; call.native_result = native_hr;
         return Track(std::move(call));
     }
     HRESULT STDMETHODCALLTYPE GetOptions(FILEOPENDIALOGOPTIONS* options) override {
         if (FAILED(Thread())) return RPC_E_WRONG_THREAD;
-        return native_->GetOptions(options);
+        const HRESULT hr = native_->GetOptions(options);
+        // Hide the privacy-mode suppression flag so callers observe their requested options.
+        if (SUCCEEDED(hr) && options && services_.privacy_mode && !caller_requested_dont_add_) *options &= ~FOS_DONTADDTORECENT;
+        return hr;
     }
     HRESULT STDMETHODCALLTYPE SetDefaultFolder(IShellItem* folder) override {
         if (const auto hr = Mutable(); FAILED(hr)) return hr;
@@ -2803,6 +2822,11 @@ private:
         ObserveNativeReason(detail);
         return Unsupported(setting, result);
     }
+    void AddAcceptedToRecent(IShellItem* item) {
+        if (!item) return;
+        if (services_.add_recent_doc) services_.add_recent_doc(item);
+        else SHAddToRecentDocs(SHARD_SHELLITEM, item);
+    }
     std::atomic<ULONG> references_{1};
     DialogFactory factory_;
     ComPtr<IFileDialog> native_;
@@ -2816,6 +2840,7 @@ private:
     bool inprocess_caller_callback_seen_ = false;
     bool inprocess_malformed_callback_ = false;
     uint32_t result_native_options_ = 0;
+    bool caller_requested_dont_add_ = false;
     bool allow_missing_result_ = false;
     std::shared_ptr<FileDialogClientState> client_state_;
     std::optional<GUID> client_guid_;

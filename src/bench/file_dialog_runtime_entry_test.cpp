@@ -508,7 +508,39 @@ int OtherCommonDialogErrorTest() {
     return failures ? 1 : 0;
 }
 
+int PrivacyPolicyTest() {
+    unsigned checks = 0, failures = 0;
+    const auto check = [&](bool value, const char* label) {
+        ++checks; if (!value) ++failures; std::printf("[%s] %s\n", value ? "PASS" : "FAIL", label);
+    };
+    const auto root = std::filesystem::absolute(std::filesystem::path(L"bench_data") /
+        (L"privacy-policy-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64())));
+    std::error_code error;
+    std::filesystem::create_directories(root.parent_path(), error);
+    if (error || !std::filesystem::create_directories(root, error)) return 2;
+    wchar_t old_value[MAX_PATH]{};
+    const DWORD old_len = GetEnvironmentVariableW(L"PULSE_TEST_DATA_DIR", old_value, MAX_PATH);
+    const bool had_old = old_len > 0 && old_len < MAX_PATH;
+    if (!SetEnvironmentVariableW(L"PULSE_TEST_DATA_DIR", root.c_str())) return 2;
+    const auto app_json = root / L"app.json";
+    check(!shell::PrivacyModeEnabled(), "missing app.json leaves privacy mode off");
+    check(pulse::WriteUtf8FileAtomic(app_json.wstring(), L"{\"privacy_mode\":false}") && !shell::PrivacyModeEnabled(),
+        "explicit false keeps recent-item policy unchanged");
+    check(pulse::WriteUtf8FileAtomic(app_json.wstring(), L"{\"privacy_mode\":true}") && shell::PrivacyModeEnabled(),
+        "privacy_mode true enables recent-item suppression");
+    Configuration state; state.control = root.wstring(); state.host = L"pulse.exe";
+    check(Services(&state, "privacy-policy-test").privacy_mode, "runtime services inherit privacy mode");
+    check(pulse::WriteUtf8FileAtomic(app_json.wstring(), L"{ malformed") && !shell::PrivacyModeEnabled(),
+        "malformed app.json fails closed to unchanged recent-item behavior");
+    if (had_old) SetEnvironmentVariableW(L"PULSE_TEST_DATA_DIR", old_value);
+    else SetEnvironmentVariableW(L"PULSE_TEST_DATA_DIR", nullptr);
+    std::filesystem::remove(app_json, error); std::filesystem::remove(root, error);
+    std::printf("Privacy policy checks: %u, failures: %u\n", checks, failures);
+    return failures ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--privacy-policy-only") return PrivacyPolicyTest();
     if (argc == 2 && std::string_view(argv[1]) == "--legacy-dwg") {
         const int accepted = LegacyUiTest(false, false, false, false, false, true);
         const int cancelled = LegacyUiTest(false, false, false, true, false, true);

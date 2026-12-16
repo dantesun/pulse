@@ -531,7 +531,7 @@ void FillAliases(AppState&, ActionView& v) {
 
 void ExportAliases(AppState& s) {
     std::wstring file;
-    if (PickJsonFile(s.hwnd, true, L"aliases.json", file)) AliasStore::Instance().ExportTo(file);
+    if (PickJsonFile(s, true, L"aliases.json", file)) AliasStore::Instance().ExportTo(file);
 }
 
 bool TrayEmpty(AppState& s) {

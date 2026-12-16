@@ -555,6 +555,7 @@ bool HandleSettingsControl(AppState& s,const H& hit) {
             s.settings.HoldPreview(hit.index-static_cast<int>(ui::PackAction::HoldOff));break;
         case ui::PackAction::Browse: {
             ui::FolderPickerSpec spec;spec.mode=ui::PickerMode::File;
+            spec.privacy_mode=s.appPrefs.privacy_mode;
             spec.title=l10n::Get(l10n::StringId::ChooseFfmpegExe).c_str();
             spec.filters={{L"ffmpeg.exe",L"ffmpeg.exe"}};
             const auto& state=s.settings.Packs();

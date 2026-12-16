@@ -1467,6 +1467,33 @@ int RunRecentRecordingSettingsTest(pulse::AppState& s, const wchar_t* output) {
     RecordRecentOpen(s, L"C:\\recent-recording-enabled.txt", app::PlaceItemKind::File);
     check(s.appPrefs.recent_items_enabled && s.places.FindRecent(L"C:\\recent-recording-enabled.txt"),
         "reenabling records the next opened file");
+    s.settings.SetScroll(layout.privacy_mode_row.top - layout.content.top, s.renderer.SettingsMaxScroll(vm, window.right, window.bottom));
+    vm = BuildVm(s, false);
+    layout = ui::MakeSettingsLayout(vm, window, s.scale, s.renderer.TitleBarHeight(), 28*s.scale, &painter);
+    const auto privacy_row = layout.privacy_mode_row;
+    const auto privacy_label = l10n::Get(l10n::StringId::SettingsPrivacyMode);
+    check(privacy_row.right > privacy_row.left && (privacy_label.find(L"隐私") != std::wstring::npos ||
+          privacy_label.find(L"Privacy") != std::wstring::npos),
+        "File operations shows the privacy mode setting label");
+    auto click_privacy = [&] {
+        const int x = static_cast<int>((privacy_row.left + privacy_row.right) / 2), y = static_cast<int>((privacy_row.top + privacy_row.bottom) / 2);
+        const auto hit = s.renderer.HitTest(BuildVm(s, false), window, static_cast<float>(x), static_cast<float>(y));
+        check(hit.region == H::SettingsToggle && hit.index == 94, "privacy mode row hits setting index 94");
+        SendMessageW(s.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+        SendMessageW(s.hwnd, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+    };
+    check(!s.appPrefs.privacy_mode, "privacy mode starts off");
+    click_privacy();
+    check(s.appPrefs.privacy_mode && BuildVm(s, false).settings_privacy_mode,
+        "click turns on and displays the privacy mode switch");
+    RecordRecentOpen(s, L"C:\\privacy-mode-blocked.txt", app::PlaceItemKind::File);
+    check(s.places.FindRecent(L"C:\\recent-recording-enabled.txt") &&
+          !s.places.FindRecent(L"C:\\privacy-mode-blocked.txt"),
+        "privacy mode preserves existing history and stops new recent items");
+    click_privacy();
+    RecordRecentOpen(s, L"C:\\privacy-mode-resumed.txt", app::PlaceItemKind::File);
+    check(!s.appPrefs.privacy_mode && s.places.FindRecent(L"C:\\privacy-mode-resumed.txt"),
+        "turning privacy mode off records new history again");
     log << "failures=" << failures << std::endl;
     return failures ? 1 : 0;
 }

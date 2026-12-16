@@ -3127,6 +3127,21 @@ void TestAppPrefsAndSettingsPath() {
     Check(recent_json.find(L"\"recent_items_enabled\":false") != std::wstring::npos,
           L"appprefs: recent recording preference is serialized");
     prefs.recent_items_enabled = true;
+    Check(!prefs.privacy_mode, L"appprefs: privacy mode defaults off");
+    {
+        AppPrefs legacy;
+        legacy.persist = false;
+        Check(legacy.FromJson(L"{}") && !legacy.privacy_mode,
+              L"appprefs: older preferences leave privacy mode off");
+    }
+    prefs.privacy_mode = true;
+    const std::wstring privacy_json = prefs.ToJson();
+    AppPrefs privacy_loaded;
+    privacy_loaded.persist = false;
+    Check(privacy_json.find(L"\"privacy_mode\":true") != std::wstring::npos &&
+          privacy_loaded.FromJson(privacy_json) && privacy_loaded.privacy_mode,
+          L"appprefs: privacy mode survives JSON round-trip");
+    prefs.privacy_mode = false;
 
     Check(prefs.ApplyLaunchOnStartup(false) && !prefs.launch_on_startup,
           L"appprefs: persist=false toggle does not write Run key");

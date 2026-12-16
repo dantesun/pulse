@@ -197,7 +197,7 @@ std::vector<std::wstring> TrayDestList(const AppState& s) {
 }
 
 void RememberTrayDest(AppState& s, const std::wstring& dir) {
-    if (dir.empty() || fs::IsVirtualPath(dir)) return;
+    if (s.appPrefs.privacy_mode || dir.empty() || fs::IsVirtualPath(dir)) return;
     // Stored for display: no \\?\ long-path prefix.
     const std::wstring norm = ClipboardPath(fs::NormalizePath(dir));
     std::vector<std::wstring> list{ norm };

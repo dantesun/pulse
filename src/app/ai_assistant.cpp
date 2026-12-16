@@ -227,7 +227,9 @@ void PickAttachFiles(AppState& s) {
         return;
     DWORD opts = 0;
     if (SUCCEEDED(dlg->GetOptions(&opts))) {
-        dlg->SetOptions(opts | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_FORCEFILESYSTEM);
+        DWORD flags = opts | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_FORCEFILESYSTEM;
+        if (s.appPrefs.privacy_mode) flags |= FOS_DONTADDTORECENT;
+        dlg->SetOptions(flags);
     }
     std::wstring cur_path, cur_name;
     size_t cur_count = 0;

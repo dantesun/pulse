@@ -78,6 +78,7 @@ std::wstring ScopeLabel(const app::SearchHistoryEntry& entry) {
 }
 
 void RecordSearchHistory(AppState& s, const std::wstring& path) {
+    if (s.appPrefs.privacy_mode) return;
     std::wstring kind, raw;
     if (!app::ParsePulsePath(path, &kind, &raw) || kind != L"search") return;
     auto query = app::SearchDisplayNeedle(raw);

@@ -2081,7 +2081,7 @@ static bool ApplyWorkerResultToWindow(AppState& s, app::WorkResult& res, bool ag
                         ? app::PlaceItemKind::Folder : app::PlaceItemKind::File;
                     if (virtual_kind == L"starred")
                         s.places.SetStarredKind(entry.full_path, item_kind);
-                    else
+                    else if (!s.appPrefs.privacy_mode)
                         s.places.SetRecentKind(entry.full_path, item_kind);
                 }
             }

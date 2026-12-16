@@ -48,7 +48,7 @@ std::wstring GroupIdByName(AppState& s, const std::wstring& name) {
 
 void ExportTagLibrary(AppState& s) {
     std::wstring file;
-    if (!PickJsonFile(s.hwnd, true, L"pulse-tags.json", file)) return;
+    if (!PickJsonFile(s, true, L"pulse-tags.json", file)) return;
     std::wstring out = L"{\n  \"pulse_tags\": " + std::to_wstring(kLibraryVersion) + L",\n  \"groups\": [";
     for (size_t i = 0; i < s.places.tag_groups.size(); ++i) {
         out += i ? L", {\"name\": " : L"{\"name\": ";
@@ -89,7 +89,7 @@ void ExportTagLibrary(AppState& s) {
 
 void ImportTagLibrary(AppState& s) {
     std::wstring file;
-    if (!PickJsonFile(s.hwnd, false, L"pulse-tags.json", file)) return;
+    if (!PickJsonFile(s, false, L"pulse-tags.json", file)) return;
     std::wstring text;
     const std::wstring tags_raw = ReadUtf8File(file, text) ? json::ExtractArray(text, L"tags") : std::wstring{};
     if (json::ExtractInt(text, L"pulse_tags", 0) < 1 || tags_raw.empty()) {

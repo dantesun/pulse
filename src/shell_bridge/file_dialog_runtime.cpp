@@ -8,6 +8,7 @@
 #include "../common/dialog_bundle.h"
 #include "../common/process_token_restriction.h"
 #include "file_dialog_runtime.h"
+#include "recent_items_policy.h"
 #include "dialog_sink_hooks.h"
 #include "explorer_process_route.h"
 #include "runtime_config.h"
@@ -425,6 +426,7 @@ std::function<void(shell::FileDialogBridgeServices&)> legacy_test_services;
 shell::FileDialogBridgeServices Services(Configuration* state, const char* entry) {
     shell::FileDialogBridgeServices services;
     services.observe_show = ShowObserver(state, entry);
+    services.privacy_mode = shell::PrivacyModeEnabled();
     services.executable = state->host;
 #if !defined(_WIN64) || defined(PULSE_RUNTIME_REMOTE_PROVIDER)
     const bool use_remote_provider =

@@ -87,6 +87,11 @@ struct FileDialogBridgeServices {
     // Diagnostic only, no paths. IID is borrowed for this call, or null.
     // Includes harmless unsupported QI probes as well as actual native gates.
     std::function<void(const char* reason, const IID* iid)> on_native_reason;
+    // Optional test seam for accepted results; absent means the real Shell call.
+    std::function<void(IShellItem*)> add_recent_doc;
+    // When true (Pulse privacy mode), suppress Windows Recent / recommended items
+    // for this dialog and never attribute its accepted results.
+    bool privacy_mode = false;
 };
 // Explicit opt-in factory only. No registration, injection, or system hooks.
 // STA-affine; QI exposes the chosen factory interfaces, native-supported

@@ -92,6 +92,7 @@ struct FolderPickerSpec {
     std::function<bool(const picker_places::ManagePlacesRequest&)> manage_shared_places;
     uint32_t native_options = 0; // Raw FILEOPENDIALOGOPTIONS; zero keeps standalone defaults.
     bool persist_layout = false; // In-process takeover remembers presentation per host and mode.
+    bool privacy_mode = false; // Do not remember picked folders, recent save formats, or file-open times.
     picker_layout::Store layout_store; // Optional instance-local layout, separate from shared places/order.
     PickerMode mode = PickerMode::Folder;
     std::wstring title;         // empty: "Choose a folder" / "Choose background image" / "Open"

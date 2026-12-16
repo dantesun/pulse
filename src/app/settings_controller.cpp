@@ -1601,6 +1601,9 @@ void SettingsController::ToggleUi(int index) {
     } else if (index == 86) {
         prefs_->recent_items_enabled = !prefs_->recent_items_enabled;
         SaveAndApply(SettingsEffect::None);
+    } else if (index == 94) {
+        prefs_->privacy_mode = !prefs_->privacy_mode;
+        SaveAndApply(SettingsEffect::GlobalSearch | SettingsEffect::PrivacyMode);
     } else if (index == 19) {
         prefs_->list_size_bar = !prefs_->list_size_bar;
         SaveAndApply(SettingsEffect::ListStyle);

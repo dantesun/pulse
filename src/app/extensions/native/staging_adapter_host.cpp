@@ -133,6 +133,7 @@ StagingBackend MakeStagingBackend(HWND owner, CallerBinding caller) {
         auto* app = GetAppState(owner);
         if (!app || !ValidateCallerBinding(caller)) return {PULSE_ERROR_STATE, {}};
         ui::FolderPickerSpec spec;
+        spec.privacy_mode = app->appPrefs.privacy_mode;
         app::ApplyPickerAppearanceToSpec(app::PickerAppearanceFromPrefs(app->appPrefs), spec);
         spec.initial_path = initial;
         const bool isolated = app->isolatedTest;

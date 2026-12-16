@@ -12,6 +12,7 @@
 #include "file_dialog_class_factory.h"
 #include "file_dialog_generation.h"
 #include "file_dialog_runtime.h"
+#include "recent_items_policy.h"
 #include "file_dialog_diagnostic.h"
 #include "file_dialog_token_diagnostics.h"
 #include "file_dialog_ui_provider.h"
@@ -541,6 +542,7 @@ HRESULT ShowNative(IFileDialog* native, HWND owner, uint64_t dialog = 0) {
 }
 shell::FileDialogBridgeServices Services(const wchar_t* entry_family = L"COM") {
     shell::FileDialogBridgeServices services;
+    services.privacy_mode = shell::PrivacyModeEnabled();
     services.private_interface_passthrough = CompareStringOrdinal(
         shell::application_identity::CurrentApplication().basename.c_str(), -1, L"PickerHost.exe", -1, TRUE) == CSTR_EQUAL;
     const auto dialog = log::NextId();

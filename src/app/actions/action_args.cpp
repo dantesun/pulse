@@ -822,7 +822,7 @@ ArgRun RecentRemove(AppState& s, const json::Value& args) {
     SetLine(r, Fill(Text(I::AiActLineRecentRemoved), L"{items}", r.arg), r.arg);
     r.undo = [removed](AppState& st) {
         for (const auto& [p, kind] : removed)
-            if (!st.places.FindRecent(p)) st.places.RecordRecent(p, kind);
+            if (!st.appPrefs.privacy_mode && !st.places.FindRecent(p)) st.places.RecordRecent(p, kind);
         Redraw(st);
     };
     return r;

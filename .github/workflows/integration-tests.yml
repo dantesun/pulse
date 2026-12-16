@@ -1,0 +1,135 @@
+name: Integration tests
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tools/l10n/**'
+      - 'tools/actions/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'version.txt'
+      - 'third_party/lumatext/**'
+      - '.github/workflows/integration-tests.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tools/l10n/**'
+      - 'tools/actions/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'version.txt'
+      - 'third_party/lumatext/**'
+      - '.github/workflows/integration-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  l10n:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install pinned l10n tools
+        run: pip install -r tools/l10n/requirements.txt
+
+      - name: Generated string outputs are up to date
+        run: python tools/l10n/gen_strings.py --check
+
+      - name: Helper-process text has English translations
+        run: python tools/l10n/check_service_text.py
+
+      - name: No new Pick() literals in product code
+        run: python tools/l10n/check_no_pick.py
+
+  windows-integration:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure integration build
+        run: |
+          $key = (Get-Content cmake/update-public-key.txt -Raw).Trim()
+          $manifest = "https://github.com/${{ github.repository }}/releases/latest/download/update-manifest.json"
+          cmake -S . -B build-integration -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            -DPULSE_WITH_SELFTEST=ON `
+            -DPULSE_WITH_TEST_HOOKS=ON `
+            -DPULSE_WITH_LUMATEXT=ON `
+            -DLUMATEXT_SOURCE_DIR= `
+            -DPULSE_UPDATE_MANIFEST_URL="$manifest" `
+            -DPULSE_UPDATE_PUBLIC_KEY_HEX="$key"
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
+
+      - name: Build integration targets
+        run: |
+          cmake --build build-integration --parallel 4 --target `
+            pulse `
+            pulse_dialog_auto `
+            pulse_file_dialog_wrapper_test `
+            pulse_file_dialog_inprocess_wrapper_test `
+            pulse_file_dialog_runtime_entry_test `
+            pulse_http_proxy_test `
+            pulse_http_proxy_live_test
+          if ($LASTEXITCODE -ne 0) { throw 'Integration build failed' }
+
+      - name: Run file dialog and HTTP proxy integration tests
+        run: |
+          $tests = @(
+            @{ exe = 'pulse_file_dialog_wrapper_test.exe'; args = @() },
+            @{ exe = 'pulse_file_dialog_inprocess_wrapper_test.exe'; args = @() },
+            @{ exe = 'pulse_file_dialog_runtime_entry_test.exe'; args = @('--privacy-policy-only') },
+            @{ exe = 'pulse_http_proxy_test.exe'; args = @() },
+            @{ exe = 'pulse_http_proxy_live_test.exe'; args = @() }
+          )
+          foreach ($test in $tests) {
+            $path = Join-Path 'build-integration' $test.exe
+            $arguments = @($test.args)
+            & $path @arguments
+            if ($LASTEXITCODE -ne 0) { throw "$($test.exe) failed with exit code $LASTEXITCODE" }
+          }
+
+      - name: Run isolated Pulse privacy settings integration test
+        run: |
+          $data = Join-Path $PWD 'bench_data/integration-privacy-settings'
+          $shot = Join-Path $data 'privacy-settings.png'
+          $report = Join-Path $data 'settings-flow.log'
+          $fixture = Join-Path $data 'fixture'
+          if (Test-Path -LiteralPath $data) { Remove-Item -LiteralPath $data -Recurse -Force }
+          New-Item -ItemType Directory -Path $fixture -Force | Out-Null
+          $env:PULSE_TEST_DATA_DIR = $data
+          $env:PULSE_TEST_SETTINGS_FLOW = $report
+          $env:PULSE_TEST_RECENT_RECORDING = '1'
+          $process = Start-Process -FilePath (Join-Path 'build-integration' 'pulse.exe') `
+            -ArgumentList @('--test-instance', '--shot', "`"$shot`"", "`"$fixture`"") `
+            -PassThru -WindowStyle Hidden
+          if (-not $process.WaitForExit(120000)) {
+            & taskkill /PID $process.Id /T /F | Out-Null
+            throw 'Pulse privacy settings integration test timed out'
+          }
+          if (-not (Test-Path -LiteralPath $report)) {
+            throw "Settings integration report was not created (exit code $($process.ExitCode))"
+          }
+          Get-Content -LiteralPath $report
+          $text = Get-Content -LiteralPath $report -Raw
+          if ($process.ExitCode -ne 0 -or $text -match '\[FAIL\]' -or $text -notmatch 'failures=0') {
+            throw "Pulse privacy settings integration test failed (exit code $($process.ExitCode))"
+          }

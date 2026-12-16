@@ -1722,6 +1722,7 @@ struct WindowViewModel {
     bool settings_lan_discovery = true;
     bool settings_network_recent = true;
     bool settings_recent_items_enabled = true;
+    bool settings_privacy_mode = false;
     bool settings_hidden_shares = false;
     int settings_lan_cache_mode = 0;  // 0 10 min, 1 1 h, 2 this session
     bool settings_show_hints = true;

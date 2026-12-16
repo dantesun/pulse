@@ -45,6 +45,7 @@ enum class SettingsEffect : uint32_t {
     SearchSwitch = 1u << 15,
     ShelfWatcher = 1u << 16,
     LayoutMetrics = 1u << 17,  // 界面布局 › 尺寸: sidebar and search box widths
+    PrivacyMode = 1u << 18  // 隐私模式: stop history recording and refresh picker jump context
 };
 
 constexpr SettingsEffect operator|(SettingsEffect left, SettingsEffect right) noexcept {

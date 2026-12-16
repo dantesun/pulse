@@ -113,6 +113,7 @@ inline std::optional<int> ActionDefault(I title) {
     case I::SettingsLanDiscovery: return p.lan_discovery;
     case I::SettingsNetworkRecent: return p.network_recent_enabled;
     case I::SettingsRecentItems: return p.recent_items_enabled;
+    case I::SettingsPrivacyMode: return p.privacy_mode;
     case I::NetworkShowHiddenShares: return p.show_hidden_shares;
     case I::SettingsConfirmDelete: return p.confirm_recycle_delete;
     case I::GlobalSearch: return p.global_search_enabled;

@@ -7392,6 +7392,8 @@ BEGIN
     IDS_EJECT_SHOW_OWNERS "查看全部进程"
     IDS_SHORTCUT_PREVIOUS_TAB "上一个标签页"
     IDS_SHORTCUT_NEXT_TAB "下一个标签页"
+    IDS_SETTINGS_PRIVACY_MODE "隐私模式"
+    IDS_SETTINGS_PRIVACY_MODE_DESC "隐私模式：不记录打开的文件、访问的文件夹、搜索、选择位置、跳转、最近标签和网络访问历史；已有记录保留至手动清除。开启时不将文件操作结果写入 Windows 推荐项目。"
 END
 
 LANGUAGE 0x09, 0x01
@@ -14783,6 +14785,8 @@ BEGIN
     IDS_EJECT_SHOW_OWNERS "View all processes"
     IDS_SHORTCUT_PREVIOUS_TAB "Previous Tab"
     IDS_SHORTCUT_NEXT_TAB "Next Tab"
+    IDS_SETTINGS_PRIVACY_MODE "Privacy mode"
+    IDS_SETTINGS_PRIVACY_MODE_DESC "Privacy mode: stops recording opened files, visited folders, searches, chosen locations, jumps, recent tags, and network visits. Existing history stays until cleared manually. When enabled, file dialog results are not added to Windows recommended items."
 END
 
 // Traditional Chinese (Taiwan), generated from the Simplified entries above.

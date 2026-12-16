@@ -567,7 +567,7 @@ void RecordNetworkVisit(AppState& s, const std::wstring& path) {
             RefreshNetworkPages(s);
         }
     }
-    if (!s.appPrefs.network_recent_enabled) return;
+    if (!s.appPrefs.network_recent_enabled || s.appPrefs.privacy_mode) return;
     if (!Recent(s).Touch(path, NowTicks())) return;
     SaveRecent(s);
 }
