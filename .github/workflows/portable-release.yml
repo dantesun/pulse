@@ -47,13 +47,16 @@ jobs:
           cmake --build build-portable --parallel 4 --target `
             pulse pulse_ai pulse_content pulse_document pulse_index pulse_preview `
             pulse_elevated pulse_hotkey_broker pulse_shell pulse_start_pin `
-            pulse_integration pulse_explorer_bridge pulse_http_proxy_test
+            pulse_integration pulse_explorer_bridge pulse_http_proxy_test `
+            pulse_http_proxy_live_test
           if ($LASTEXITCODE -ne 0) { throw 'Portable build failed' }
 
       - name: Verify independent HTTP proxy configuration
         run: |
           .\build-portable\pulse_http_proxy_test.exe
           if ($LASTEXITCODE -ne 0) { throw 'HTTP proxy configuration test failed' }
+          .\build-portable\pulse_http_proxy_live_test.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Live HTTP proxy request test failed' }
 
       - name: Stage portable package
         run: |
@@ -100,7 +103,7 @@ jobs:
           Independent HTTP proxy:
           - Set the environment variable PULSE_HTTP_PROXY=http://127.0.0.1:7890
             before starting Pulse (this takes precedence), or
-          - edit %LOCALAPPDATA%\Pulse\packs.json and add
+          - edit %LOCALAPPDATA%\Pulse\packs\packs.json and add
             "http_proxy": "http://127.0.0.1:7890" (or "host:port").
           When set, all Pulse WinHTTP requests use that HTTP proxy and do not use
           the Windows system proxy. SOCKS5 is not supported by WinHTTP.

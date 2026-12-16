@@ -1,0 +1,52 @@
+name: Verify Windows HTTP proxy
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/http-proxy-live-check.yml'
+      - 'src/bench/http_proxy_live_test.cpp'
+      - 'src/app/http_proxy.h'
+      - 'CMakeLists.txt'
+
+permissions:
+  contents: read
+
+jobs:
+  proxy-live:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure CMake
+        run: |
+          $key = (Get-Content cmake/update-public-key.txt -Raw).Trim()
+          $manifest = "https://github.com/${{ github.repository }}/releases/latest/download/update-manifest.json"
+          cmake -S . -B build-proxy-live -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            -DPULSE_WITH_SELFTEST=OFF `
+            -DPULSE_WITH_TEST_HOOKS=OFF `
+            -DPULSE_WITH_LUMATEXT=ON `
+            -DLUMATEXT_SOURCE_DIR= `
+            -DPULSE_UPDATE_MANIFEST_URL="$manifest" `
+            -DPULSE_UPDATE_PUBLIC_KEY_HEX="$key"
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
+
+      - name: Build live proxy test
+        run: |
+          cmake --build build-proxy-live --parallel 4 --target pulse_http_proxy_live_test
+          if ($LASTEXITCODE -ne 0) { throw 'Live proxy test build failed' }
+
+      - name: Run live WinHTTP proxy test
+        run: |
+          .\build-proxy-live\pulse_http_proxy_live_test.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Live WinHTTP proxy test failed' }

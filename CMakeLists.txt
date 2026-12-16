@@ -371,6 +371,8 @@ add_executable(pulse_update_session_test src/bench/update_session_test.cpp src/a
 # Optional independent HTTP proxy configuration (packs.json / PULSE_HTTP_PROXY).
 add_executable(pulse_http_proxy_test src/bench/http_proxy_test.cpp)
 target_link_libraries(pulse_http_proxy_test PRIVATE winhttp)
+add_executable(pulse_http_proxy_live_test src/bench/http_proxy_live_test.cpp)
+target_link_libraries(pulse_http_proxy_live_test PRIVATE winhttp ws2_32)
 
 # ---- Stage 0 visual/perf sample: D2D virtual list (GUI) ----
 add_executable(pulse_d2d_list WIN32 src/bench/d2d_list.cpp)
