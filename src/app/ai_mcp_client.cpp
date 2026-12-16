@@ -1,5 +1,6 @@
 // ai_mcp_client.cpp - External MCP JSON-RPC 2.0 client (stdio & HTTP).
 #include "ai_mcp_client.h"
+#include "http_proxy.h"
 
 #include <windows.h>
 #include <winhttp.h>
@@ -233,8 +234,7 @@ bool HttpJsonRpc(const std::string& url_utf8, const json::Value& req, uint32_t t
         err = "Invalid MCP HTTP URL.";
         return false;
     }
-    WinHttpHandle ses(WinHttpOpen(L"Pulse-MCP", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                                  WINHTTP_NO_PROXY_BYPASS, 0));
+    WinHttpHandle ses(OpenPulseWinHttpSession(L"Pulse-MCP"));
     if (!ses.h) { err = "WinHttpOpen failed."; return false; }
     const int t = static_cast<int>(std::clamp<uint32_t>(timeout_ms, 2000, 60000));
     WinHttpSetTimeouts(ses.h, t, t, t, t);

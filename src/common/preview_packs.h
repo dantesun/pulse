@@ -84,6 +84,9 @@ struct PackSettings {
     // 下载源 (app::UpdateSource): 0 automatic, 1 GitHub, 2 mirror 1 (ghproxy.net),
     // 3 mirror 2 (gh-proxy.com). Packs and Pulse's own update both use it.
     uint32_t download_source = 0;
+    // Optional independent HTTP proxy for every WinHTTP request ("http://host:port"
+    // or "host:port"). Empty keeps the Windows system proxy.
+    std::wstring http_proxy;
     bool remove_on_uninstall = true;
 };
 
@@ -98,6 +101,7 @@ inline PackSettings ParsePackSettings(const std::wstring& text) {
     s.auto_update = json::ExtractBool(text, L"auto_update", true);
     const int source = json::ExtractInt(text, L"download_source", 0);
     s.download_source = source >= 0 && source <= 3 ? static_cast<uint32_t>(source) : 0u;
+    s.http_proxy = json::ExtractString(text, L"http_proxy");
     s.remove_on_uninstall = json::ExtractBool(text, L"remove_on_uninstall", true);
     return s;
 }
@@ -114,6 +118,9 @@ inline std::wstring SerializePackSettings(const PackSettings& s) {
     out += L"  \"ffmpeg_custom_path\": \"" + path + L"\",\n";
     out += L"  \"auto_update\": " + std::wstring(s.auto_update ? L"true" : L"false") + L",\n";
     out += L"  \"download_source\": " + std::to_wstring(s.download_source) + L",\n";
+    std::wstring http_proxy;
+    json::Escape(s.http_proxy, http_proxy);
+    out += L"  \"http_proxy\": \"" + http_proxy + L"\",\n";
     out += L"  \"remove_on_uninstall\": " + std::wstring(s.remove_on_uninstall ? L"true" : L"false") + L"\n";
     out += L"}\n";
     return out;

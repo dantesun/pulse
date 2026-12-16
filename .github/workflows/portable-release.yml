@@ -1,0 +1,141 @@
+name: Build portable release
+
+on:
+  push:
+    tags:
+      - 'portable-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pulse-portable-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-portable:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure CMake
+        run: |
+          $key = (Get-Content cmake/update-public-key.txt -Raw).Trim()
+          $manifest = "https://github.com/${{ github.repository }}/releases/latest/download/update-manifest.json"
+          cmake -S . -B build-portable -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            -DPULSE_WITH_SELFTEST=OFF `
+            -DPULSE_WITH_TEST_HOOKS=OFF `
+            -DPULSE_WITH_LUMATEXT=ON `
+            -DLUMATEXT_SOURCE_DIR= `
+            -DPULSE_UPDATE_MANIFEST_URL="$manifest" `
+            -DPULSE_UPDATE_PUBLIC_KEY_HEX="$key"
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
+
+      - name: Build Pulse and portable helpers
+        run: |
+          cmake --build build-portable --parallel 4 --target `
+            pulse pulse_ai pulse_content pulse_document pulse_index pulse_preview `
+            pulse_elevated pulse_hotkey_broker pulse_shell pulse_start_pin `
+            pulse_integration pulse_explorer_bridge pulse_http_proxy_test
+          if ($LASTEXITCODE -ne 0) { throw 'Portable build failed' }
+
+      - name: Verify independent HTTP proxy configuration
+        run: |
+          .\build-portable\pulse_http_proxy_test.exe
+          if ($LASTEXITCODE -ne 0) { throw 'HTTP proxy configuration test failed' }
+
+      - name: Stage portable package
+        run: |
+          $version = (Get-Content version.txt -Raw).Trim()
+          $name = "Pulse-$version-portable-win-x64"
+          $stage = "dist/$name"
+          if (Test-Path -LiteralPath "dist") { Remove-Item -LiteralPath "dist" -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          $files = @(
+            'pulse.exe', 'Pulse.AI.exe', 'Pulse.Content.exe', 'Pulse.Document.exe',
+            'Pulse.Index.exe', 'Pulse.Preview.exe', 'pulse_elevated.exe',
+            'pulse_hotkey_broker.exe', 'pulse_explorer_bridge.exe', 'pulse_shell.exe',
+            'pulse_start_pin.dll', 'pulse_integration.exe', 'lumatext.dll', 'pdfium.dll'
+          )
+          foreach ($file in $files) {
+            $source = Join-Path 'build-portable' $file
+            if (-not (Test-Path -LiteralPath $source)) { throw "Missing build output: $source" }
+            Copy-Item -LiteralPath $source -Destination (Join-Path $stage $file)
+          }
+          $licenses = @(
+            @('build-portable/licenses/PDFium', 'licenses/PDFium'),
+            @('build-portable/licenses/LumaText', 'licenses/LumaText'),
+            @('third_party/ib-pinyin-cpp/LICENSE.txt', 'licenses/ib-pinyin/LICENSE.txt'),
+            @('third_party/md4c/LICENSE.md', 'licenses/md4c/LICENSE.md')
+          )
+          foreach ($entry in $licenses) {
+            $source = $entry[0]
+            $target = Join-Path $stage $entry[1]
+            if (-not (Test-Path -LiteralPath $source)) { throw "Missing license payload: $source" }
+            $parent = Split-Path -Parent $target
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+            if ((Get-Item -LiteralPath $source) -is [System.IO.DirectoryInfo]) {
+              Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
+            } else {
+              Copy-Item -LiteralPath $source -Destination $target -Force
+            }
+          }
+          @"
+          Pulse $version portable (Windows x64)
+
+          Extract this folder and run pulse.exe. Settings and caches stay under
+          %LOCALAPPDATA%\Pulse; no installer or system service is registered.
+
+          Independent HTTP proxy:
+          - Set the environment variable PULSE_HTTP_PROXY=http://127.0.0.1:7890
+            before starting Pulse (this takes precedence), or
+          - edit %LOCALAPPDATA%\Pulse\packs.json and add
+            "http_proxy": "http://127.0.0.1:7890" (or "host:port").
+          When set, all Pulse WinHTTP requests use that HTTP proxy and do not use
+          the Windows system proxy. SOCKS5 is not supported by WinHTTP.
+          "@ | Set-Content -LiteralPath (Join-Path $stage 'PORTABLE-README.txt') -Encoding utf8
+          $zip = "dist/$name.zip"
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$zip.sha256", "$hash  $name.zip`n", [Text.UTF8Encoding]::new($false))
+          if (-not (Test-Path -LiteralPath $zip)) { throw 'Portable ZIP was not created' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulse-portable-windows-x64
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+
+      - name: Publish portable GitHub release
+        if: startsWith(github.ref, 'refs/tags/portable-v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = (Get-Content version.txt -Raw).Trim()
+          $zip = Get-ChildItem -LiteralPath dist -Filter 'Pulse-*-portable-win-x64.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'Portable ZIP not found' }
+          $hash = "$($zip.FullName).sha256"
+          & gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            & gh release upload $tag $zip.FullName $hash --clobber
+          } else {
+            & gh release create $tag $zip.FullName $hash `
+              --title "Pulse $version portable (custom HTTP proxy)" `
+              --notes "Portable Windows x64 build from this fork. Adds an independent HTTP proxy configuration (PULSE_HTTP_PROXY env var or packs.json http_proxy) for all Pulse WinHTTP requests; the Windows system proxy is not used when configured. See PORTABLE-README.txt in the ZIP."
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the portable release failed' }

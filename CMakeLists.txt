@@ -368,6 +368,10 @@ target_link_libraries(pulse_pack_installer_test PRIVATE pulse_runtime_log bcrypt
 
 add_executable(pulse_update_session_test src/bench/update_session_test.cpp src/app/startup_location.cpp)
 
+# Optional independent HTTP proxy configuration (packs.json / PULSE_HTTP_PROXY).
+add_executable(pulse_http_proxy_test src/bench/http_proxy_test.cpp)
+target_link_libraries(pulse_http_proxy_test PRIVATE winhttp)
+
 # ---- Stage 0 visual/perf sample: D2D virtual list (GUI) ----
 add_executable(pulse_d2d_list WIN32 src/bench/d2d_list.cpp)
 target_link_libraries(pulse_d2d_list PRIVATE d3d11 d2d1 dwrite dxgi dcomp dwmapi shcore)

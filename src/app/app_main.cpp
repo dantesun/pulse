@@ -78,6 +78,7 @@ namespace pulse { void RegisterDialogGlassOwner(AppState&); }
 #include "app_details_tree.h"
 #include "update_stage.h"
 #include "update_transport.h"
+#include "http_proxy.h"
 #include "../common/preview_packs.h"
 #include "tag_ads_sync.h"
 #include "app_prompts.h"
@@ -6535,9 +6536,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR, int nCmdShow) {
         OleUninitialize();
         return result;
     }
-    // Settings > 增强包 > 下载源 applies to every download from the start
-    // (packs and Pulse's own update); Settings re-applies it on change.
-    pulse::app::SetUpdateSource(static_cast<pulse::app::UpdateSource>(pulse::packs::LoadPackSettings().download_source));
+    // Settings > 增强包 > 下载源 and the optional independent HTTP proxy apply
+    // from the start (packs and Pulse's own network requests); Settings
+    // re-applies them on change.
+    const pulse::packs::PackSettings startupPacks = pulse::packs::LoadPackSettings();
+    pulse::app::SetUpdateSource(static_cast<pulse::app::UpdateSource>(startupPacks.download_source));
+    pulse::app::ApplyHttpProxySetting(startupPacks.http_proxy);
     pulse::app::startup_trace::Mark("ole");
     for (int i = 1; i < __argc; ++i) {
         if (wcscmp(__wargv[i], L"--material-selftest") == 0) {

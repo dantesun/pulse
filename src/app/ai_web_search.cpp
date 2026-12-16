@@ -8,6 +8,7 @@
 #include <winhttp.h>
 
 #include "ai_web_search.h"
+#include "http_proxy.h"
 
 #include "../common/json_value.h"
 
@@ -390,11 +391,7 @@ HttpResult DoHttpRequest(const ParsedUrl& url, const wchar_t* method, const std:
         res.win32_error = ERROR_CANCELLED;
         return res;
     }
-    WinHttpHandle session(WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                                      WINHTTP_NO_PROXY_BYPASS, 0));
-    if (!session.value)
-        session.value = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
-                                    WINHTTP_NO_PROXY_BYPASS, 0);
+    WinHttpHandle session(OpenPulseWinHttpSession(kUserAgent));
     if (!session.value) {
         res.win32_error = GetLastError();
         return res;

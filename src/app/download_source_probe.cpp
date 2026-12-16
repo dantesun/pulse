@@ -1,5 +1,6 @@
 #include "download_source_probe.h"
 #include "app_messages.h"
+#include "http_proxy.h"
 #include "update_transport.h"
 #include "pulse_update_config.h"
 
@@ -22,6 +23,7 @@ std::mutex g_proxy_lock;
 std::wstring* g_proxy = nullptr;   // never freed: probe threads may outlive the window
 
 std::wstring ReadProxy() {
+    if (HttpProxyEnabled()) return CurrentHttpProxy();
     WINHTTP_CURRENT_USER_IE_PROXY_CONFIG config{};
     if (!WinHttpGetIEProxyConfigForCurrentUser(&config)) return {};
     std::wstring proxy = config.lpszProxy ? config.lpszProxy : L"";

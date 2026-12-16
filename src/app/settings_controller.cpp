@@ -19,6 +19,7 @@
 #include "shortcut_settings.h"
 #include "pack_catalog.h"
 #include "update_transport.h"
+#include "http_proxy.h"
 #include "../ui/quick_preview_command.h"
 #include "../ui/settings_page_ids.h"
 #include "../ui/panel_metrics.h"
@@ -490,7 +491,9 @@ namespace {
 bool UpdatePackSettings(const std::function<void(packs::PackSettings&)>& change) {
     packs::PackSettings settings = packs::LoadPackSettings();
     change(settings);
-    return packs::SavePackSettings(settings);
+    const bool saved = packs::SavePackSettings(settings);
+    if (saved) app::ApplyHttpProxySetting(settings.http_proxy);
+    return saved;
 }
 } // namespace
 

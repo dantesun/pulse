@@ -1,5 +1,6 @@
 // ai_model_stream.cpp - Streamed chat completions over WinHTTP (ai_model_stream.h).
 #include "ai_model_stream.h"
+#include "http_proxy.h"
 
 #include "../common/json_value.h"
 
@@ -237,11 +238,7 @@ void Run(std::shared_ptr<ModelStream::Shared> sh, ModelEndpoint endpoint, std::s
         Push(*sh, Failure(0, ERROR_INVALID_PARAMETER, "bad_url", "The service address is not a valid URL."));
         return;
     }
-    Handle session(WinHttpOpen(L"Pulse", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                               WINHTTP_NO_PROXY_BYPASS, 0));
-    if (!session.value)   // Windows before 8.1: no automatic proxy
-        session.value = WinHttpOpen(L"Pulse", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
-                                    WINHTTP_NO_PROXY_BYPASS, 0);
+    Handle session(OpenPulseWinHttpSession(L"Pulse"));
     if (!session.value) {
         Push(*sh, Failure(0, GetLastError(), "network", {}));
         return;
@@ -424,11 +421,7 @@ ModelProbe ProbeModelService(ModelEndpoint endpoint) {
         probe.error_type = "bad_url";
         return probe;
     }
-    Handle session(WinHttpOpen(L"Pulse", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                               WINHTTP_NO_PROXY_BYPASS, 0));
-    if (!session.value)
-        session.value = WinHttpOpen(L"Pulse", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
-                                    WINHTTP_NO_PROXY_BYPASS, 0);
+    Handle session(OpenPulseWinHttpSession(L"Pulse"));
     if (!session.value) {
         probe.win32_error = GetLastError();
         return probe;

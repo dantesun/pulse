@@ -1,4 +1,5 @@
 #include "update_transport.h"
+#include "http_proxy.h"
 #include "pulse_version.h"
 #include <winhttp.h>
 #include <array>
@@ -54,8 +55,7 @@ bool ReadUpdateResponseWithProgress(std::wstring_view url, uint64_t maximum_byte
     std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength);
     if (parts.dwExtraInfoLength) path.append(parts.lpszExtraInfo, parts.dwExtraInfoLength);
     if (path.empty()) path = L"/";
-    HttpHandle session{WinHttpOpen(L"Pulse Update/" PULSE_VERSION_STRING,
-        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0)};
+    HttpHandle session{OpenPulseWinHttpSession(L"Pulse Update/" PULSE_VERSION_STRING)};
     if (!session.value) { error = GetLastError(); return false; }
     WinHttpSetTimeouts(session.value, 5000, 5000, 10000, 10000);
     HttpHandle connection{WinHttpConnect(session.value, host.c_str(), parts.nPort, 0)};

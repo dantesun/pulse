@@ -1,5 +1,6 @@
 // ai_voice_service.cpp - Speech recognition over WinHTTP (ai_voice_service.h).
 #include "ai_voice_service.h"
+#include "http_proxy.h"
 
 #include "../common/json_value.h"
 
@@ -80,11 +81,7 @@ VoiceAnswer Call(VoiceEndpoint& endpoint, const std::wstring& suffix, const wcha
         answer.error_type = "bad_url";
         return answer;
     }
-    Handle session(WinHttpOpen(L"Pulse", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                               WINHTTP_NO_PROXY_BYPASS, 0));
-    if (!session.value)   // Windows before 8.1: no automatic proxy
-        session.value = WinHttpOpen(L"Pulse", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
-                                    WINHTTP_NO_PROXY_BYPASS, 0);
+    Handle session(OpenPulseWinHttpSession(L"Pulse"));
     if (!session.value) {
         answer.win32_error = GetLastError();
         return answer;
