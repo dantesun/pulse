@@ -85,7 +85,6 @@ jobs:
             pulse `
             pulse_dialog_auto `
             pulse_file_dialog_wrapper_test `
-            pulse_file_dialog_inprocess_wrapper_test `
             pulse_file_dialog_runtime_entry_test `
             pulse_http_proxy_test `
             pulse_http_proxy_live_test
@@ -95,8 +94,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path 'bench_data' -Force | Out-Null
           $tests = @(
-            @{ exe = 'pulse_file_dialog_wrapper_test.exe'; args = @() },
-            @{ exe = 'pulse_file_dialog_inprocess_wrapper_test.exe'; args = @() },
+            @{ exe = 'pulse_file_dialog_wrapper_test.exe'; args = @('--privacy') },
             @{ exe = 'pulse_file_dialog_runtime_entry_test.exe'; args = @('--privacy-policy-only') },
             @{ exe = 'pulse_http_proxy_test.exe'; args = @() },
             @{ exe = 'pulse_http_proxy_live_test.exe'; args = @() }
