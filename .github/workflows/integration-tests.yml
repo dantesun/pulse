@@ -93,6 +93,7 @@ jobs:
 
       - name: Run file dialog and HTTP proxy integration tests
         run: |
+          New-Item -ItemType Directory -Path 'bench_data' -Force | Out-Null
           $tests = @(
             @{ exe = 'pulse_file_dialog_wrapper_test.exe'; args = @() },
             @{ exe = 'pulse_file_dialog_inprocess_wrapper_test.exe'; args = @() },
