@@ -121,6 +121,7 @@ void AppPrefs::ResetToDefaults() {
     network_recent_enabled = true;
     recent_items_enabled = true;
     privacy_mode = false;
+    network_log_enabled = true;
     show_hidden_shares = false;
     lan_cache_mode = 0;
     home_folder.clear();
@@ -432,6 +433,8 @@ std::wstring AppPrefs::ToJson() const {
     out += recent_items_enabled ? L"true" : L"false";
     out += L",\n  \"privacy_mode\":";
     out += privacy_mode ? L"true" : L"false";
+    out += L",\n  \"network_log_enabled\":";
+    out += network_log_enabled ? L"true" : L"false";
     out += L",\n  \"show_hidden_shares\":";
     out += show_hidden_shares ? L"true" : L"false";
     out += L",\n  \"lan_cache_mode\":";
@@ -920,6 +923,7 @@ bool AppPrefs::FromJson(const std::wstring& json) {
     network_recent_enabled = pulse::json::ExtractBool(json, L"network_recent_enabled", true);
     recent_items_enabled = pulse::json::ExtractBool(json, L"recent_items_enabled", true);
     privacy_mode = pulse::json::ExtractBool(json, L"privacy_mode", false);
+    network_log_enabled = pulse::json::ExtractBool(json, L"network_log_enabled", true);
     show_hidden_shares = pulse::json::ExtractBool(json, L"show_hidden_shares", false);
     lan_cache_mode = std::clamp(pulse::json::ExtractInt(json, L"lan_cache_mode", 0), 0, 2);
     home_folder = pulse::json::ExtractString(json, L"home_folder");

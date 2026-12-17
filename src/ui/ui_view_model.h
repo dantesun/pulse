@@ -1878,6 +1878,7 @@ struct WindowViewModel {
     bool settings_transfer_backup = false;
     std::wstring settings_transfer_backup_time;
     bool settings_show_performance = false;
+    bool settings_network_log_enabled = true;
     int dup_scope = 0;
     std::wstring dup_folder;
     std::vector<DuplicateDriveView> dup_drives;

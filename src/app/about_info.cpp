@@ -230,6 +230,12 @@ std::vector<AboutRow> BuildAboutRows(bool index_service, bool index_installed, f
         }
         rows.emplace_back(l10n::Get(I::AboutNetworkProxy), std::move(value));
     }
+    rows.emplace_back(l10n::Get(I::AboutNetworkScope), l10n::Get(I::AboutNetworkScopeValue));
+    rows.emplace_back(l10n::Get(I::AboutNetworkLog),
+                      l10n::Get(pulse::netdiag::NetworkLogEnabled()
+                                    ? I::AboutNetworkLogEnabled : I::AboutNetworkLogDisabled));
+    if (const std::wstring logPath = pulse::netdiag::NetworkLogPath(); !logPath.empty())
+        rows.emplace_back(l10n::Get(I::AboutNetworkLogPath), logPath);
     rows.emplace_back(l10n::Get(I::AboutIndex),
                       l10n::Get(index_service ? I::AboutIndexService
                                 : index_installed ? I::AboutIndexWaiting : I::AboutIndexUser));

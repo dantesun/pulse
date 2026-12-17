@@ -108,16 +108,41 @@ inline bool NormalizeHttpProxy(std::wstring_view raw, std::wstring& server) {
 // Proxy configuration state lives in one process-wide storage shared by every
 // Pulse module. Empty clears the proxy (system proxy is used again). An
 // invalid value returns false and leaves the current proxy unchanged.
+inline bool CanonicalHttpProxy(std::wstring_view raw, std::wstring& server) {
+    return detail::NormalizeHttpProxy(raw, server);
+}
+
+// Publishes the canonical proxy for helpers that launch non-WinHTTP tools.
+// GitPack reads this value and adds http.proxy/https.proxy to its git.exe
+// command; clearing the setting removes the variable.
+inline void PublishChildHttpProxy(const std::wstring& server) noexcept {
+    try {
+        if (server.empty()) {
+            SetEnvironmentVariableW(L"PULSE_GIT_HTTP_PROXY", nullptr);
+            return;
+        }
+        const std::wstring value = L"http://" + server;
+        SetEnvironmentVariableW(L"PULSE_GIT_HTTP_PROXY", value.c_str());
+    } catch (...) {
+    }
+}
+
 inline bool SetHttpProxy(std::wstring_view raw) {
     if (detail::TrimHttpProxy(raw).empty()) {
-        std::lock_guard<std::mutex> lock(detail::HttpProxyMutex());
-        detail::HttpProxyStorage().clear();
+        {
+            std::lock_guard<std::mutex> lock(detail::HttpProxyMutex());
+            detail::HttpProxyStorage().clear();
+        }
+        PublishChildHttpProxy({});
         return true;
     }
     std::wstring server;
     if (!detail::NormalizeHttpProxy(raw, server)) return false;
-    std::lock_guard<std::mutex> lock(detail::HttpProxyMutex());
-    detail::HttpProxyStorage() = std::move(server);
+    {
+        std::lock_guard<std::mutex> lock(detail::HttpProxyMutex());
+        detail::HttpProxyStorage() = server;
+    }
+    PublishChildHttpProxy(server);
     return true;
 }
 
@@ -536,11 +561,61 @@ inline std::string FormatNetworkEventLine(const NetworkEvent& event) {
     return line;
 }
 
+inline std::wstring NetworkLogPath() noexcept {
+    try {
+        const std::wstring logs = pulse::data::Subpath(L"logs");
+        return logs.empty() ? std::wstring{} : logs + L"\\network.jsonl";
+    } catch (...) {
+        return {};
+    }
+}
+
+// The disabled marker lives beside the log so every Pulse process, including
+// helpers started later, sees the same switch without sharing memory.
+inline std::wstring NetworkLogDisabledMarker() noexcept {
+    try {
+        const std::wstring logs = pulse::data::Subpath(L"logs");
+        return logs.empty() ? std::wstring{} : logs + L"\\network.disabled";
+    } catch (...) {
+        return {};
+    }
+}
+
+inline bool NetworkLogEnabled() noexcept {
+    const std::wstring marker = NetworkLogDisabledMarker();
+    if (marker.empty()) return true;
+    return GetFileAttributesW(marker.c_str()) == INVALID_FILE_ATTRIBUTES;
+}
+
+// Enabling removes the marker; disabling creates it without deleting existing
+// logs. Returns false only when the marker could not be changed.
+inline bool SetNetworkLogEnabled(bool enabled) noexcept {
+    try {
+        const std::wstring marker = NetworkLogDisabledMarker();
+        if (marker.empty()) return false;
+        if (enabled) {
+            if (DeleteFileW(marker.c_str())) return true;
+            return GetLastError() == ERROR_FILE_NOT_FOUND;
+        }
+        const std::wstring logs = pulse::data::Subpath(L"logs");
+        if (logs.empty() || !pulse::data::EnsureDirectory(logs)) return false;
+        HANDLE file = CreateFileW(marker.c_str(), GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return false;
+        CloseHandle(file);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 // Appends a pre-formatted line under a process-wide mutex. Creates the logs
 // directory, rotates network.jsonl to network.jsonl.1 above 2 MiB, and drops
 // all I/O failures silently. Cross-process appends use FILE_APPEND_DATA.
 inline void AppendNetworkEventLine(std::string_view line) noexcept {
     try {
+        if (!NetworkLogEnabled()) return;
         static std::mutex mutex;
         std::lock_guard<std::mutex> lock(mutex);
         const std::wstring logs = pulse::data::Subpath(L"logs");

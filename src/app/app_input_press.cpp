@@ -11,6 +11,7 @@
 #include "closed_tabs.h"
 #include "git_ui.h"
 #include "ai_settings_ui.h"
+#include "settings_network_ui.h"
 #include "ai_assistant.h"
 #include "ai_assistant_settings.h"
 #include "extension_store_actions.h"
@@ -277,7 +278,9 @@ bool PressSettingsPage(AppState* s, HWND hwnd, const ui::HitTestResult& hit) {
         return true;
     }
     if (hit.region == ui::HitTestResult::SettingsDiagnosticsAction) {
-        s->settings.DiagnosticsAction(hit.index);
+        if (hit.index == 7) ShowHttpProxyDialog(*s);
+        else if (hit.index == 8) ClearHttpProxySetting(*s);
+        else s->settings.DiagnosticsAction(hit.index);
         InvalidateRect(hwnd, nullptr, FALSE);
         return true;
     }

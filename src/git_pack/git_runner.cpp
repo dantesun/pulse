@@ -74,10 +74,33 @@ std::vector<wchar_t> GitEnvironment() {
     return block;
 }
 
+std::wstring GitProxyArgument() {
+    const std::wstring value = Variable(L"PULSE_GIT_HTTP_PROXY");
+    constexpr std::wstring_view prefix = L"http://";
+    if (value.size() <= prefix.size() ||
+        _wcsnicmp(value.c_str(), prefix.data(), prefix.size()) != 0 ||
+        value.find(L':', prefix.size()) == std::wstring::npos) return {};
+    for (size_t i = prefix.size(); i < value.size(); ++i) {
+        const wchar_t c = value[i];
+        const bool safe = (c >= L'0' && c <= L'9') || (c >= L'A' && c <= L'Z') ||
+            (c >= L'a' && c <= L'z') || c == L'.' || c == L'-' || c == L':' ||
+            c == L'[' || c == L']';
+        if (!safe) return {};
+    }
+    return value;
+}
+
 void Run(const RequestV1& request, ReplyV1& reply) {
     const auto exe = FindGitExe();
     if (exe.empty()) return;
-    std::wstring command = L"\"" + exe + L"\" " + request.arguments;
+    std::wstring command = L"\"" + exe + L"\" ";
+    if (const std::wstring proxy = GitProxyArgument(); !proxy.empty()) {
+        // Pulse's independent proxy is published through the environment so
+        // Git commands use the same proxy as WinHTTP requests. The value is
+        // restricted to a safe host:port form before reaching the command line.
+        command += L"-c http.proxy=" + proxy + L" -c https.proxy=" + proxy + L" ";
+    }
+    command += request.arguments;
     auto env = GitEnvironment();
     if (env.empty()) return;
 

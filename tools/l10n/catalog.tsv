@@ -7433,3 +7433,20 @@ ProxyModeCustom	IDS_PROXY_MODE_CUSTOM	8906	自定义代理	Custom proxy
 ProxyModeSystem	IDS_PROXY_MODE_SYSTEM	8907	系统代理	System proxy
 ProxyModeDirect	IDS_PROXY_MODE_DIRECT	8908	直连	Direct
 ProxyModeUnknown	IDS_PROXY_MODE_UNKNOWN	8909	未知	Unknown
+NetworkSettingsTitle	IDS_NETWORK_SETTINGS_TITLE	8910	网络与代理	Network and proxy
+NetworkSettingsDesc	IDS_NETWORK_SETTINGS_DESC	8911	自定义 HTTP 代理用于 Pulse 的 WinHTTP 请求和 Pulse 启动的 Git；PULSE_HTTP_PROXY 优先。	Custom HTTP proxy for Pulse WinHTTP requests and Git started by Pulse. PULSE_HTTP_PROXY overrides it.
+SettingsNetworkLog	IDS_SETTINGS_NETWORK_LOG	8912	记录网络诊断日志	Record network diagnostics log
+SettingsNetworkLogDesc	IDS_SETTINGS_NETWORK_LOG_DESC	8913	记录脱敏的 WinHTTP 请求（不含参数、请求头和正文）。	Sanitized WinHTTP request log (no query, headers, or body).
+NetworkProxySet	IDS_NETWORK_PROXY_SET	8914	设置代理…	Set proxy…
+NetworkProxyClear	IDS_NETWORK_PROXY_CLEAR	8915	清除代理	Clear proxy
+NetworkProxyDialogTitle	IDS_NETWORK_PROXY_DIALOG_TITLE	8916	设置 HTTP 代理	Set HTTP proxy
+NetworkProxyPrompt	IDS_NETWORK_PROXY_PROMPT	8917	输入 HTTP 代理地址，例如 http://127.0.0.1:7890。留空将清除代理。	Enter an HTTP proxy address, for example http://127.0.0.1:7890. Leave empty to clear it.
+NetworkProxyInvalid	IDS_NETWORK_PROXY_INVALID	8918	请输入有效的 HTTP 代理，例如 http://127.0.0.1:7890。不支持 SOCKS。	Enter a valid HTTP proxy, for example http://127.0.0.1:7890. SOCKS is not supported.
+NetworkSettingsSaveFailed	IDS_NETWORK_SETTINGS_SAVE_FAILED	8919	无法保存代理设置。	Could not save the proxy settings.
+NetworkLogSaveFailed	IDS_NETWORK_LOG_SAVE_FAILED	8920	无法更新网络日志设置。	Could not update the network log setting.
+AboutNetworkLog	IDS_ABOUT_NETWORK_LOG	8921	网络诊断日志	Network diagnostics log
+AboutNetworkLogEnabled	IDS_ABOUT_NETWORK_LOG_ENABLED	8922	已开启	Enabled
+AboutNetworkLogDisabled	IDS_ABOUT_NETWORK_LOG_DISABLED	8923	已关闭	Disabled
+AboutNetworkLogPath	IDS_ABOUT_NETWORK_LOG_PATH	8924	网络日志文件	Network log file
+AboutNetworkScope	IDS_ABOUT_NETWORK_SCOPE	8925	代理覆盖范围	Proxy coverage
+AboutNetworkScopeValue	IDS_ABOUT_NETWORK_SCOPE_VALUE	8926	Pulse 的 WinHTTP 请求和 Pulse 启动的 Git；外部浏览器、stdio MCP 和扩展子进程不受控。	Pulse WinHTTP requests and Git started by Pulse; external browsers, stdio MCP servers, and extension child processes are not controlled.

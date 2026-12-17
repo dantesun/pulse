@@ -702,6 +702,40 @@ SettingsLayout MakeSettingsLayout(const WindowViewModel& vm, const D2D1_RECT_F& 
         }
         y += diagnostics_h + 12.0f * scale;
         {
+            // 网络与代理: proxy buttons and the network diagnostics log switch.
+            const float net_h = (compact_diagnostics ? 240.0f : 208.0f) * scale;
+            l.settings_net_card = D2D1::RectF(card_left, y, card_right, y + net_h);
+            l.settings_net_log_row = D2D1::RectF(card_left + 8.0f * scale, y + 86.0f * scale,
+                                                 card_right - 8.0f * scale, y + 142.0f * scale);
+            static constexpr pulse::l10n::StringId kNetLabels[] = {
+                pulse::l10n::StringId::NetworkProxySet,
+                pulse::l10n::StringId::NetworkProxyClear,
+            };
+            float net_w[2]{};
+            for (int i = 0; i < 2; ++i)
+                net_w[i] = label_btn_w(pulse::l10n::Get(kNetLabels[i]));
+            if (compact_diagnostics) {
+                for (int i = 0; i < 2; ++i) {
+                    const float top = y + (152.0f + i * 40.0f) * scale;
+                    l.settings_net_action[i] = D2D1::RectF(action_left, top, action_right,
+                                                           top + 32.0f * scale);
+                }
+            } else {
+                const float available = action_right - action_left;
+                const float measured_total = net_w[0] + net_w[1] + gap;
+                const float equal = (available - gap) / 2.0f;
+                float left = action_left;
+                for (int i = 0; i < 2; ++i) {
+                    const float width = measured_total > available ? equal : net_w[i];
+                    const float top = y + 160.0f * scale;
+                    l.settings_net_action[i] = D2D1::RectF(left, top, left + width,
+                                                           top + 32.0f * scale);
+                    left += width + gap;
+                }
+            }
+            y += net_h + 12.0f * scale;
+        }
+        {
             // 备份与迁移: title, description, status, then the buttons; the
             // third only once there is a staged import or a backup.
             const int count = vm.settings_transfer_pending || vm.settings_transfer_backup ? 3 : 2;

@@ -1097,6 +1097,58 @@ void MainRenderer::DrawSettings(const WindowViewModel& vm, const D2D1_RECT_F& re
                 fluent::ButtonKind::Standard, state});
         }
 
+        if (lay.settings_net_card.bottom > lay.settings_net_card.top) {
+            const D2D1_RECT_F& card = lay.settings_net_card;
+            const float text_w = card.right - card.left - 32.0f * scale_;
+            draw_card(card);
+            MakeBrush(dc, theme.text, brText_);
+            DrawTextRect(dc, compositor_->TextFormat(), brText_.get(),
+                         pulse::l10n::Get(pulse::l10n::StringId::NetworkSettingsTitle),
+                         card.left + 16.0f * scale_, card.top + 12.0f * scale_, text_w, 22.0f * scale_);
+            MakeBrush(dc, theme.text_secondary, brTextSecondary_);
+            DrawTextRect(dc, compositor_->SmallFormat(), brTextSecondary_.get(),
+                         pulse::l10n::Get(pulse::l10n::StringId::NetworkSettingsDesc),
+                         card.left + 16.0f * scale_, card.top + 40.0f * scale_, text_w, 40.0f * scale_);
+            {
+                const D2D1_RECT_F& row = lay.settings_net_log_row;
+                if (IsHovered(vm, HitTestResult::SettingsToggle, 95)) {
+                    MakeBrush(dc, theme.fill_hover, brFillHover_);
+                    FillRoundedRect(dc, brFillHover_.get(), row.left + 4.0f * scale_, row.top,
+                                    row.right - row.left - 8.0f * scale_, row.bottom - row.top,
+                                    4.0f * scale_);
+                }
+                MakeBrush(dc, theme.text, brText_);
+                DrawTextRect(dc, compositor_->TextFormat(), brText_.get(),
+                             pulse::l10n::Get(pulse::l10n::StringId::SettingsNetworkLog),
+                             row.left + 16.0f * scale_, row.top + 8.0f * scale_,
+                             row.right - row.left - 80.0f * scale_, 22.0f * scale_);
+                MakeBrush(dc, theme.text_secondary, brTextSecondary_);
+                DrawTextRect(dc, compositor_->SmallFormat(), brTextSecondary_.get(),
+                             pulse::l10n::Get(pulse::l10n::StringId::SettingsNetworkLogDesc),
+                             row.left + 16.0f * scale_, row.top + 30.0f * scale_,
+                             row.right - row.left - 80.0f * scale_, 18.0f * scale_);
+                fluent::ControlState st{};
+                st.checked = vm.settings_network_log_enabled;
+                st.hovered = IsHovered(vm, HitTestResult::SettingsToggle, 95);
+                painter_.DrawSwitch(D2D1::RectF(row.right - 16.0f * scale_ - switch_w,
+                                                row.top + (56.0f * scale_ - switch_h) * 0.5f,
+                                                row.right - 16.0f * scale_,
+                                                row.top + (56.0f * scale_ + switch_h) * 0.5f),
+                                    L"", st);
+            }
+            static constexpr pulse::l10n::StringId kNetActions[] = {
+                pulse::l10n::StringId::NetworkProxySet,
+                pulse::l10n::StringId::NetworkProxyClear,
+            };
+            for (int i = 0; i < 2; ++i) {
+                fluent::ControlState state{};
+                state.hovered = IsHovered(vm, HitTestResult::SettingsDiagnosticsAction, 7 + i);
+                painter_.DrawButton({lay.settings_net_action[i],
+                    pulse::l10n::Get(kNetActions[i]), {},
+                    fluent::ButtonKind::Standard, state});
+            }
+        }
+
         if (lay.transfer_card.bottom > lay.transfer_card.top) {
             // 备份与迁移: export / import settings, restore the pre-import backup.
             const D2D1_RECT_F& card = lay.transfer_card;
@@ -1724,6 +1776,8 @@ float MainRenderer::SettingsDestinationOffset(const WindowViewModel& vm, int set
     case I::SettingsOpenFolders: target=l.integration_cover[0];break;
     case I::SettingsRowHeight: target=l.density_card;break;
     case I::SettingsShowPerformance: target=l.diagnostics_perf;break;
+    case I::NetworkSettingsTitle: target=l.settings_net_card;break;
+    case I::SettingsNetworkLog: target=l.settings_net_log_row;break;
     case I::AccentCustomTitle: target=l.accent_custom_head;break;
     case I::ListSmartDate: target=l.list_style_row[0];break;
     case I::ListZebraRows: target=l.list_style_row[1];break;

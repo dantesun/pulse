@@ -4,6 +4,7 @@
 #include "json_utils.h"
 #include "utf8_file.h"
 #include "preview_packs.h"
+#include "network_diagnostics.h"
 #include "pulse_version.h"
 #include <windows.h>
 #include <bcrypt.h>
@@ -551,6 +552,10 @@ bool WriteSupportReport(const ExportOptions& options, bool copied, bool flushed,
             report += ",\"index_path_chars\":" + std::to_string(path.size()) + ",\"index_drive\":" + (path.size() > 2 && path[1] == L':' ? std::to_string(towupper(path[0])) : "null");
         }
         report += "},\"service\":" + (options.collect_environment ? Service() : "{\"not_collected\":true}");
+        const auto proxy = netdiag::CurrentHttpProxyInfo();
+        report += ",\"network\":{\"proxy_mode\":\"" + proxy.mode +
+            "\",\"proxy_host\":\"" + proxy.host + "\",\"log_enabled\":" +
+            (netdiag::NetworkLogEnabled() ? "true" : "false") + "}";
         report += ",\"fixed_drives\":" + (options.collect_environment ? Drives() : "[]");
         report += ",\"binaries\":["; bool first = true;
         std::vector<std::pair<std::wstring, fs::path>> binaries;

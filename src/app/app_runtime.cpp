@@ -1116,6 +1116,7 @@ void FillPaneSlots(AppState& s, ui::WindowViewModel& vm) {
             vm.settings_update_version = s.update_result.version;
             vm.settings_diagnostics_exporting = s.settings.diagnostics_pending();
             vm.settings_show_performance = s.appPrefs.show_status_performance;
+            vm.settings_network_log_enabled = s.appPrefs.network_log_enabled;
             if (vm.settings_update_installing) {
                 vm.settings_update_status = l10n::Get(l10n::StringId::InstallingUpdate);
             } else if (vm.settings_update_downloading) {
@@ -4240,12 +4241,15 @@ std::wstring TooltipForHover(AppState& s) {
     case R::SettingsToggle:
         if (s.hoverControlIndex == 3) return text(I::SettingsOpenFolders);
         if (s.hoverControlIndex == 4) return text(I::SettingsShowPerformance);
+        if (s.hoverControlIndex == 95) return text(I::SettingsNetworkLog);
         return L"";
     case R::SettingsIndexExcludeAction:
         if (s.hoverControlIndex == 1) return text(I::SettingsSystemFoldersTip);
         return s.hoverControlIndex == 0 ? text(I::TooltipAddExclusion) : L"";
     case R::SettingsIndexExcludeRemove: return text(I::TooltipRemoveExclusion);
     case R::SettingsDiagnosticsAction: {
+        if (s.hoverControlIndex == 7) return text(I::NetworkProxySet);
+        if (s.hoverControlIndex == 8) return text(I::NetworkProxyClear);
         static constexpr I actions[] = {
             I::OpenDiagnostics, I::ClearDiagnostics, I::ExportDiagnostics,
             I::LegacyImportButton,

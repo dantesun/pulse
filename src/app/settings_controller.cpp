@@ -1608,6 +1608,15 @@ void SettingsController::ToggleUi(int index) {
     } else if (index == 94) {
         prefs_->privacy_mode = !prefs_->privacy_mode;
         SaveAndApply(SettingsEffect::GlobalSearch | SettingsEffect::PrivacyMode);
+    } else if (index == 95) {  // 关于与诊断: 记录网络诊断日志
+        const bool enabled = !prefs_->network_log_enabled;
+        if (!pulse::netdiag::SetNetworkLogEnabled(enabled)) {
+            SetError(l10n::Get(l10n::StringId::NetworkLogSaveFailed).c_str());
+            return;
+        }
+        prefs_->network_log_enabled = enabled;
+        ClearError();
+        SaveAndApply(SettingsEffect::None);
     } else if (index == 19) {
         prefs_->list_size_bar = !prefs_->list_size_bar;
         SaveAndApply(SettingsEffect::ListStyle);

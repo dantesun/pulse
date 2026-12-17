@@ -7416,6 +7416,23 @@ enum class StringId : UINT {
     ProxyModeSystem = IDS_PROXY_MODE_SYSTEM,
     ProxyModeDirect = IDS_PROXY_MODE_DIRECT,
     ProxyModeUnknown = IDS_PROXY_MODE_UNKNOWN,
+    NetworkSettingsTitle = IDS_NETWORK_SETTINGS_TITLE,
+    NetworkSettingsDesc = IDS_NETWORK_SETTINGS_DESC,
+    SettingsNetworkLog = IDS_SETTINGS_NETWORK_LOG,
+    SettingsNetworkLogDesc = IDS_SETTINGS_NETWORK_LOG_DESC,
+    NetworkProxySet = IDS_NETWORK_PROXY_SET,
+    NetworkProxyClear = IDS_NETWORK_PROXY_CLEAR,
+    NetworkProxyDialogTitle = IDS_NETWORK_PROXY_DIALOG_TITLE,
+    NetworkProxyPrompt = IDS_NETWORK_PROXY_PROMPT,
+    NetworkProxyInvalid = IDS_NETWORK_PROXY_INVALID,
+    NetworkSettingsSaveFailed = IDS_NETWORK_SETTINGS_SAVE_FAILED,
+    NetworkLogSaveFailed = IDS_NETWORK_LOG_SAVE_FAILED,
+    AboutNetworkLog = IDS_ABOUT_NETWORK_LOG,
+    AboutNetworkLogEnabled = IDS_ABOUT_NETWORK_LOG_ENABLED,
+    AboutNetworkLogDisabled = IDS_ABOUT_NETWORK_LOG_DISABLED,
+    AboutNetworkLogPath = IDS_ABOUT_NETWORK_LOG_PATH,
+    AboutNetworkScope = IDS_ABOUT_NETWORK_SCOPE,
+    AboutNetworkScopeValue = IDS_ABOUT_NETWORK_SCOPE_VALUE,
 };
 
 bool IsLanguageId(std::wstring_view id) noexcept;

@@ -970,6 +970,18 @@ HitTestResult MainRenderer::HitTest(const WindowViewModel& vm, const D2D1_RECT_F
                     r.index = 4;
                     return r;
                 }
+                if (ContainsPt(lay.settings_net_log_row, x, y)) {
+                    r.region = HitTestResult::SettingsToggle;
+                    r.index = 95;
+                    return r;
+                }
+                for (int i = 0; i < 2; ++i) {
+                    if (ContainsPt(lay.settings_net_action[i], x, y)) {
+                        r.region = HitTestResult::SettingsDiagnosticsAction;
+                        r.index = 7 + i;
+                        return r;
+                    }
+                }
                 if (vm.settings_tips_seen && ContainsPt(lay.hints_reset_button, x, y)) {
                     r.region = HitTestResult::SettingsToggle; r.index = 25; return r;
                 }

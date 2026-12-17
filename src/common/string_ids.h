@@ -7426,5 +7426,22 @@
 #define IDS_PROXY_MODE_SYSTEM                                                            8907
 #define IDS_PROXY_MODE_DIRECT                                                            8908
 #define IDS_PROXY_MODE_UNKNOWN                                                           8909
+#define IDS_NETWORK_SETTINGS_TITLE                                                       8910
+#define IDS_NETWORK_SETTINGS_DESC                                                        8911
+#define IDS_SETTINGS_NETWORK_LOG                                                         8912
+#define IDS_SETTINGS_NETWORK_LOG_DESC                                                    8913
+#define IDS_NETWORK_PROXY_SET                                                            8914
+#define IDS_NETWORK_PROXY_CLEAR                                                          8915
+#define IDS_NETWORK_PROXY_DIALOG_TITLE                                                   8916
+#define IDS_NETWORK_PROXY_PROMPT                                                         8917
+#define IDS_NETWORK_PROXY_INVALID                                                        8918
+#define IDS_NETWORK_SETTINGS_SAVE_FAILED                                                 8919
+#define IDS_NETWORK_LOG_SAVE_FAILED                                                      8920
+#define IDS_ABOUT_NETWORK_LOG                                                            8921
+#define IDS_ABOUT_NETWORK_LOG_ENABLED                                                    8922
+#define IDS_ABOUT_NETWORK_LOG_DISABLED                                                   8923
+#define IDS_ABOUT_NETWORK_LOG_PATH                                                       8924
+#define IDS_ABOUT_NETWORK_SCOPE                                                          8925
+#define IDS_ABOUT_NETWORK_SCOPE_VALUE                                                    8926
 
 #endif  // PULSE_STRING_IDS_H

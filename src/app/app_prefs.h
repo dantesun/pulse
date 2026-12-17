@@ -123,6 +123,7 @@ struct AppPrefs {
     bool network_recent_enabled = true;  // remember and list 最近访问
     bool recent_items_enabled = true;    // record opened files and visited folders
     bool privacy_mode = false;           // stop recording file, location, search and network history
+    bool network_log_enabled = true;     // write sanitized WinHTTP transactions to logs\network.jsonl
     bool show_hidden_shares = false;     // list C$ / ADMIN$ in a server's shares
     int lan_cache_mode = 0;              // keep found devices: 0 10 min, 1 1 h, 2 this session
     bool sidebar_collapsed = false;   // sidebar folded to its icon rail (Ctrl+B)

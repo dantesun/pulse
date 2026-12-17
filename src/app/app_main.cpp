@@ -2362,6 +2362,7 @@ LRESULT CALLBACK WndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
                 }
             }
             s->appPrefs.Load();
+            pulse::netdiag::SetNetworkLogEnabled(s->appPrefs.network_log_enabled);
             if (s->shot.active || s->isolatedTest) {
                 // Screenshots of the 界面 starting points: PULSE_SHOT_UI_MODE=zen|
                 // standard|pro applies that preset for this run (--shot and

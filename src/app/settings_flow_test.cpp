@@ -1677,6 +1677,21 @@ int RunSettingsFlowTest(AppState& s,const wchar_t* output) {
                           layout.apps_row[0].top>=layout.apps_card.top && layout.apps_row[0].bottom<=layout.apps_row[1].top &&
                           layout.apps_row[1].bottom<=layout.apps_card.bottom,
                           "recommended apps card sits between about and diagnostics without overlap");
+                    check(layout.diagnostics_card.bottom<=layout.settings_net_card.top &&
+                          layout.settings_net_card.bottom<=layout.transfer_card.top,
+                          "network settings card sits between diagnostics and transfer without overlap");
+                    auto net_vm=vm;
+                    net_vm.settings_scroll=layout.settings_net_card.top-layout.content.top;
+                    const auto net_layout=ui::MakeSettingsLayout(net_vm,window,scale,s.renderer.TitleBarHeight(),28*scale,&painter);
+                    auto net_hit=[&](D2D1_RECT_F r){return s.renderer.HitTest(net_vm,window,(r.left+r.right)/2,(r.top+r.bottom)/2);};
+                    const auto log_hit=net_hit(net_layout.settings_net_log_row);
+                    const auto set_hit=net_hit(net_layout.settings_net_action[0]);
+                    const auto clear_hit=net_hit(net_layout.settings_net_action[1]);
+                    check(log_hit.region==H::SettingsToggle && log_hit.index==95,
+                          "network log switch hits setting index 95");
+                    check(set_hit.region==H::SettingsDiagnosticsAction && set_hit.index==7 &&
+                          clear_hit.region==H::SettingsDiagnosticsAction && clear_hit.index==8,
+                          "proxy buttons route to their own diagnostics actions");
                 }
                 if(page==1) {
                     check(layout.index_action[0].bottom==0 && layout.index_volume_rows.empty(),"collapsed maintenance has no invisible hit targets");
