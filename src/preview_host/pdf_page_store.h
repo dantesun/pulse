@@ -2,6 +2,7 @@
 
 #include "preview_file_stamp.h"
 #include "request_cancel.h"
+#include "../common/portable_data_root.h"
 #include <bcrypt.h>
 #include <compressapi.h>
 #include <wincrypt.h>
@@ -56,8 +57,9 @@ inline fs::path Root() {
     } else if (auto test = Environment(L"PULSE_TEST_DATA_DIR")) {
         if (test->empty()) return {};
         dir = fs::absolute(*test) / L"pdf_pages";
-    } else if (auto local = Environment(L"LOCALAPPDATA")) {
-        dir = fs::path(*local) / L"Pulse" / L"pdf_pages";
+    } else {
+        dir = pulse::data::Subpath(L"pdf_pages");
+        if (dir.empty()) return {};
     }
     if (!dir.is_absolute() || dir.root_name().native().size() != 2) return {};
     return dir;

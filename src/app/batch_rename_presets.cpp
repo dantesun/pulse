@@ -2,6 +2,7 @@
 #include "batch_rename_presets.h"
 
 #include "../common/json_value.h"
+#include "../common/portable_data_root.h"
 
 #include <windows.h>
 
@@ -124,10 +125,7 @@ bool PresetFromJson(const Value& o, Preset& p) {
 }
 
 std::wstring StorePath() {
-    wchar_t root[MAX_PATH] = {};
-    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", root, static_cast<DWORD>(std::size(root)));
-    if (n == 0 || n >= std::size(root)) return {};
-    return std::wstring(root) + L"\\Pulse\\rename_presets.json";
+    return pulse::data::Subpath(L"rename_presets.json");
 }
 
 } // namespace

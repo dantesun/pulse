@@ -4,6 +4,7 @@
 #include "extensions/vfs_path.h"
 #include "extensions/vfs_registry.h"
 #include "app_vfs_ops.h"
+#include "../common/portable_data_root.h"
 #include <filesystem>
 #include "../ops/elevated_transfer_client.h"
 #include "../ui/ui_renderer.h"
@@ -1238,12 +1239,9 @@ static void OpenVfsFileAsync(AppState& s, const std::wstring& vfs_path, const st
     const std::wstring safe_leaf = SanitizeVfsTempLeaf(leaf_name);
 
     s.worker.EnqueueIo([owner_hwnd, ops, vfs_path, safe_leaf, seq] {
-        wchar_t temp_buf[MAX_PATH + 2]{};
-        const DWORD n = GetTempPathW(static_cast<DWORD>(std::size(temp_buf)), temp_buf);
-        if (n == 0 || n >= std::size(temp_buf)) return;
-        std::filesystem::path dir(std::wstring_view(temp_buf, n));
-        dir /= L"Pulse";
-        dir /= L"vfs_cache";
+        const std::wstring base = pulse::data::Subpath(L"Temp/vfs_cache");
+        if (base.empty()) return;
+        std::filesystem::path dir(base);
         dir /= std::to_wstring(GetCurrentProcessId()) + L"_" + std::to_wstring(seq);
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);

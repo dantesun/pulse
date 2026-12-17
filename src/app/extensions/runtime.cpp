@@ -7,6 +7,7 @@
 #include "store_trust_watch.h"
 #include "developer_mode.h"
 #include "audit_persistence.h"
+#include "../../common/portable_data_root.h"
 
 #include <windows.h>
 #include <cstdio>
@@ -130,14 +131,12 @@ void RecordDefaultStoreStatus(const std::filesystem::path& store, const std::str
     }
 }
 void StartAudit(bool isolated) {
-    wchar_t base[32768]{};
-    const DWORD length = GetEnvironmentVariableW(isolated ? L"PULSE_TEST_DATA_DIR" : L"LOCALAPPDATA", base, 32768);
-    if (!length || length >= 32768) {
+    (void)isolated;
+    const auto root = std::filesystem::path(pulse::data::Subpath(L"extension-audit"));
+    if (root.empty()) {
         SetPersistentExtensionAuditStartupFailure(true);
         return;
     }
-    const auto root = std::filesystem::path(base) /
-        (isolated ? std::filesystem::path(L"extension-audit") : std::filesystem::path(L"Pulse") / L"extension-audit");
     try { StartPersistentExtensionAudit(root.wstring()); }
     catch (...) { SetPersistentExtensionAuditStartupFailure(false); }
 }
@@ -270,12 +269,8 @@ StartupResult PrepareStartup(int argc, wchar_t** argv) {
     }
     std::wstring discovered_store;
     if (!manifest_path) {
-        wchar_t base[32768]{};
-        const DWORD length = GetEnvironmentVariableW(isolated ? L"PULSE_TEST_DATA_DIR" : L"LOCALAPPDATA", base, 32768);
-        if (!length || length >= 32768) return {};
-        const auto root = std::filesystem::path(base) /
-            (isolated ? std::filesystem::path(L"extensions") : std::filesystem::path(L"Pulse") / L"extensions");
-        if (!root.is_absolute()) return {};
+        const std::filesystem::path root(pulse::data::Subpath(L"extensions"));
+        if (root.empty() || !root.is_absolute()) return {};
         std::error_code error;
         // Developer folder packages load even before anything was installed from the store.
         if (!std::filesystem::exists(root / L"registry.json", error) &&

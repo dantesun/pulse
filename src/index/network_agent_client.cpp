@@ -2,6 +2,7 @@
 #include "network_crawl_schedule.h"
 #include "mounted_scope.h"
 #include "../common/config_json.h"
+#include "../common/portable_data_root.h"
 #include "../common/utf8_file.h"
 #include "../fs/wsl_path.h"
 #include "../ipc/protocol.h"
@@ -349,10 +350,9 @@ bool NetworkAgentClient::MayHaveRoots() const {
         std::lock_guard lock(mu_);
         if (!roots_.empty()) return true;
     }
-    wchar_t local_app[MAX_PATH]{};
-    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, local_app)))
-        return true;
-    return ConfigMayHaveRoots(std::wstring(local_app) + L"\\Pulse\\network-index.json");
+    const std::wstring root = pulse::data::Root();
+    if (root.empty()) return true;
+    return ConfigMayHaveRoots(root + L"\\network-index.json");
 }
 
 void NetworkAgentClient::RefreshRoots() {

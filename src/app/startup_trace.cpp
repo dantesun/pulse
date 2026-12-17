@@ -1,4 +1,5 @@
 #include "startup_trace.h"
+#include "../common/portable_data_root.h"
 
 #include <winternl.h>
 #include <psapi.h>
@@ -169,12 +170,10 @@ bool Enabled() noexcept {
 
 // Caller holds g_lock. Memory mode rewrites the file on every tick.
 void WriteTrace() noexcept {
-    wchar_t path[MAX_PATH]{};
-    const DWORD n = GetTempPathW(MAX_PATH, path);
-    if (n == 0 || n > MAX_PATH - 32) return;
-    wcscat_s(path, L"pulse_startup_trace.txt");
+    const std::wstring path = pulse::data::Subpath(L"Temp/pulse_startup_trace.txt");
+    if (path.empty() || !pulse::data::EnsureDirectory(pulse::data::Subpath(L"Temp"))) return;
     FILE* f = nullptr;
-    if (_wfopen_s(&f, path, L"w, ccs=UTF-8") != 0 || !f) return;
+    if (_wfopen_s(&f, path.c_str(), L"w, ccs=UTF-8") != 0 || !f) return;
     fwprintf(f, L"# Pulse startup trace: ms since process creation; main thread %lu\n", g_main_thread);
     double prev = 0.0;
     for (size_t i = 0; i < g_mark_count; ++i) {

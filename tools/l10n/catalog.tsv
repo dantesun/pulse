@@ -7421,3 +7421,15 @@ ShortcutPreviousTab	IDS_SHORTCUT_PREVIOUS_TAB	8894	上一个标签页	Previous T
 ShortcutNextTab	IDS_SHORTCUT_NEXT_TAB	8895	下一个标签页	Next Tab	下一個分頁
 SettingsPrivacyMode	IDS_SETTINGS_PRIVACY_MODE	8896	隐私模式	Privacy mode
 SettingsPrivacyModeDesc	IDS_SETTINGS_PRIVACY_MODE_DESC	8897	隐私模式：不记录打开的文件、访问的文件夹、搜索、选择位置、跳转、最近标签和网络访问历史；已有记录保留至手动清除。开启时不将文件操作结果写入 Windows 推荐项目。	Privacy mode: stops recording opened files, visited folders, searches, chosen locations, jumps, recent tags, and network visits. Existing history stays until cleared manually. When enabled, file dialog results are not added to Windows recommended items.
+LegacyImportButton	IDS_LEGACY_IMPORT_BUTTON	8898	导入旧数据	Import old data
+LegacyImportConfirmTitle	IDS_LEGACY_IMPORT_CONFIRM_TITLE	8899	导入旧版数据	Import old Pulse data
+LegacyImportConfirmMessage	IDS_LEGACY_IMPORT_CONFIRM_MESSAGE	8900	将把 {source} 的全部内容复制到 {target}。旧目录不会删除，导入完成后 Pulse 会重启。	Copies everything from {source} into {target}. The old folder is kept, and Pulse restarts after the import.
+LegacyImportSuccess	IDS_LEGACY_IMPORT_SUCCESS	8901	已导入旧数据，Pulse 将重启。	Legacy data has been imported. Pulse will restart.
+LegacyImportFailed	IDS_LEGACY_IMPORT_FAILED	8902	无法导入旧数据：复制过程出错，或目标目录不可写。	Could not import legacy data: copying failed or the target folder is not writable.
+LegacyImportNotAvailable	IDS_LEGACY_IMPORT_NOT_AVAILABLE	8903	未找到旧数据目录，或 PulseData 目标目录已有其他内容。	The legacy data folder was not found, or PulseData already contains other data.
+AboutDataDir	IDS_ABOUT_DATA_DIR	8904	数据目录	Data folder
+AboutNetworkProxy	IDS_ABOUT_NETWORK_PROXY	8905	网络代理	Network proxy
+ProxyModeCustom	IDS_PROXY_MODE_CUSTOM	8906	自定义代理	Custom proxy
+ProxyModeSystem	IDS_PROXY_MODE_SYSTEM	8907	系统代理	System proxy
+ProxyModeDirect	IDS_PROXY_MODE_DIRECT	8908	直连	Direct
+ProxyModeUnknown	IDS_PROXY_MODE_UNKNOWN	8909	未知	Unknown

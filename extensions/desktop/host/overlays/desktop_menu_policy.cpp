@@ -1,4 +1,5 @@
 #include "host/overlays/desktop_menu_policy.h"
+#include "../../../../src/common/portable_data_root.h"
 #include "../../../../src/common/utf8_file.h"
 #include <shlobj.h>
 #include <chrono>
@@ -12,9 +13,8 @@ void DesktopMenuPolicyCache::Start(std::wstring path) {
     if (worker_.joinable()) return;
     worker_ = std::jthread([this, path = std::move(path)](std::stop_token stop) mutable {
         if (path.empty()) {
-            wchar_t local[MAX_PATH]{};
-            if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, local))) return;
-            path = std::wstring(local) + L"\\Pulse\\context_menu.json";
+            path = pulse::data::Subpath(L"context_menu.json");
+            if (path.empty()) return;
         }
         FILETIME loaded{};
         FILETIME language_loaded{};

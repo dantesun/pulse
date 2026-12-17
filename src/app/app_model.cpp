@@ -17,6 +17,7 @@
 #include "../ui/browser_sidebar_tags.h"
 #include "pane_banner.h"
 #include "../common/config_json.h"
+#include "../common/portable_data_root.h"
 #include "search_query.h"
 #include "entry_group.h"
 #include "browser_groups.h"
@@ -961,21 +962,10 @@ static std::wstring DisplayPath(const std::wstring& path) {
 // ---------------------------------------------------------------------------
 namespace {
 std::wstring ShelvesConfigPath() {
-    wchar_t env[MAX_PATH]{};
-    if (GetEnvironmentVariableW(L"PULSE_TEST_DATA_DIR", env, ARRAYSIZE(env)) > 0 && env[0]) {
-        std::wstring dir = env;
-        while (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) dir.pop_back();
-        CreateDirectoryW(dir.c_str(), nullptr);
-        return dir + L"\\shelves.json";
-    }
-    PWSTR local = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &local)) && local) {
-        std::wstring dir = std::wstring(local) + L"\\Pulse";
-        CoTaskMemFree(local);
-        CreateDirectoryW(dir.c_str(), nullptr);
-        return dir + L"\\shelves.json";
-    }
-    return {};
+    const std::wstring root = pulse::data::Root();
+    if (root.empty()) return {};
+    pulse::data::EnsureDirectory(root);
+    return pulse::data::Subpath(L"shelves.json");
 }
 
 bool WriteUtf8ConfigAtomic(const std::wstring& path, const std::wstring& wide) {

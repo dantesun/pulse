@@ -1,5 +1,6 @@
 #include "update_download_cleanup.h"
 #include "../common/current_user_security.h"
+#include "../common/portable_data_root.h"
 #include <bcrypt.h>
 #include <wincrypt.h>
 #include <shlobj.h>
@@ -227,9 +228,9 @@ void StartUpdateDownloadCleanup() {
     try {
         std::thread([] {
             try {
-                wchar_t local[MAX_PATH]{};
-                if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, local)))
-                    CollectUpdateDownloads(std::wstring(local) + L"\\PulseUpdateDownloads");
+                const std::wstring root = pulse::data::Root();
+                if (!root.empty() && pulse::data::EnsureDirectory(root))
+                    CollectUpdateDownloads(pulse::data::Subpath(L"PulseUpdateDownloads"));
             } catch (...) { /* A future startup retries the same durable receipts. */ }
         }).detach();
     } catch (...) { /* The immutable receipt remains available on the next startup. */ }

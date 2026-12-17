@@ -16,6 +16,7 @@
 #pragma once
 
 #include "json_utils.h"
+#include "portable_data_root.h"
 #include "utf8_file.h"
 #include <windows.h>
 #include <cstdint>
@@ -50,13 +51,10 @@ inline const wchar_t* PackMainTool(PackId id) {
     return L"";
 }
 
-// %LOCALAPPDATA%\Pulse\packs, empty when the variable is unavailable. Tests and
-// --test-instance runs redirect LOCALAPPDATA, which isolates packs as well.
+// <PulseData>\packs. Tests that isolate LOCALAPPDATA keep their private root.
 inline std::wstring PacksRoot() {
-    wchar_t root[32768];
-    const DWORD count = GetEnvironmentVariableW(L"LOCALAPPDATA", root, static_cast<DWORD>(std::size(root)));
-    if (!count || count >= std::size(root)) return {};
-    return std::wstring(root, count) + L"\\Pulse\\packs";
+    const std::wstring data_root = pulse::data::Root();
+    return data_root.empty() ? std::wstring{} : data_root + L"\\packs";
 }
 
 inline std::wstring PacksSettingsPath() {

@@ -11,6 +11,7 @@
 #include "../common/json_utils.h"
 #include "../common/utf8_file.h"
 #include "../common/path_utils.h"
+#include "../common/portable_data_root.h"
 #include "../common/display_path.h"
 #include "../common/picker_user_storage.h"
 #include <filesystem>
@@ -247,10 +248,8 @@ std::wstring HistoryFile(const std::wstring& executable, int mode, const std::ws
     if (executable.empty()) return {};
     std::wstring root = override_root;
     if (root.empty()) {
-    PWSTR local = nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &local))) return {};
-    root = std::wstring(local) + L"\\Pulse"; CoTaskMemFree(local);
-    CreateDirectoryW(root.c_str(), nullptr); root += L"\\PickerJumpHistory"; CreateDirectoryW(root.c_str(), nullptr);
+        root = pulse::data::Subpath(L"PickerJumpHistory");
+        if (root.empty() || !pulse::data::EnsureDirectory(root)) return {};
     }
     // Full exe identity, rather than display name, separates identically named apps.
     uint64_t hash = 14695981039346656037ull;

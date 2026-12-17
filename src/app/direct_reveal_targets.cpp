@@ -1,5 +1,6 @@
 // direct_reveal_targets.cpp — see direct_reveal_targets.h.
 #include "direct_reveal_targets.h"
+#include "../common/portable_data_root.h"
 
 #include <windows.h>
 #include <shlobj.h>
@@ -33,12 +34,7 @@ std::wstring_view FileName(std::wstring_view path) {
 }
 
 std::wstring DefaultStorePath() {
-    PWSTR local = nullptr;
-    std::wstring path;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local)) && local)
-        path = std::wstring(local) + L"\\Pulse\\direct-reveal-apps.txt";
-    CoTaskMemFree(local);
-    return path;
+    return pulse::data::Subpath(L"direct-reveal-apps.txt");
 }
 
 struct Store {

@@ -2,6 +2,7 @@
 #include "doc_payload.h"
 #include "doc_payload_race_test_hook.h"
 #include "preview_codec_utils.h"
+#include "../common/portable_data_root.h"
 
 #include <algorithm>
 #include <atomic>
@@ -302,11 +303,9 @@ bool PreviewImageCache::Ready() {
     if (tried_) return !dir_.empty();
     tried_ = true;
     std::error_code ec;
-    std::filesystem::path dir = std::filesystem::temp_directory_path(ec);
-    if (ec) return false;
-    dir /= L"Pulse";
-    dir /= L"QuickLook";
-    std::filesystem::create_directories(dir, ec);
+    const std::wstring cache_dir = pulse::data::Subpath(L"QuickLook");
+    if (cache_dir.empty() || !pulse::data::EnsureDirectory(cache_dir)) return false;
+    std::filesystem::path dir(cache_dir);
     if (!std::filesystem::is_directory(dir, ec)) return false;
     dir_ = dir.wstring();
     // Prune pictures of documents looked at more than a day ago.

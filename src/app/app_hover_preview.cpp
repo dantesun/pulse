@@ -11,6 +11,7 @@
 #include "../common/localization.h"
 #include "../common/text_format.h"
 #include "../common/preview_extensions.h"
+#include "../common/portable_data_root.h"
 #include "../ui/video_preview.h"
 #include "../ui/hover_preview_content.h"
 #include "../ui/quick_preview_occlusion.h"
@@ -1076,25 +1077,25 @@ bool RunHoverBench(AppState& s) {
     // The hover cache's preview host starts with the first request: timed
     // apart, on a file of our own.
     {
-        wchar_t temp[MAX_PATH]{};
-        GetTempPathW(MAX_PATH, temp);
-        const std::wstring warm = std::wstring(temp) + L"pulse_bench_warmup.txt";
-        HANDLE file = CreateFileW(warm.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (file != INVALID_HANDLE_VALUE) {
-            DWORD written = 0;
-            WriteFile(file, "warm up\r\n", 9, &written, nullptr);
-            CloseHandle(file);
+        const std::wstring warm = pulse::data::Subpath(L"Temp/pulse_bench_warmup.txt");
+        if (!warm.empty() && pulse::data::EnsureDirectory(pulse::data::Subpath(L"Temp"))) {
+            HANDLE file = CreateFileW(warm.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (file != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                WriteFile(file, "warm up\r\n", 9, &written, nullptr);
+                CloseHandle(file);
+            }
+            WIN32_FILE_ATTRIBUTE_DATA data{};
+            GetFileAttributesExW(warm.c_str(), GetFileExInfoStandard, &data);
+            const uint64_t modified = (static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32) |
+                                      data.ftLastWriteTime.dwLowDateTime;
+            const auto host = s.renderer.BenchHoverPreview(warm, data.dwFileAttributes, 9, modified, 1024, timeout_ms,
+                                                           properties_first);
+            char line[256];
+            snprintf(line, sizeof(line), "#host_start\t\t9\t%s\t0\t0\t%.1f\t%.1f\t0\t0\t-1\t-1\n",
+                     BenchResultName(host.result), host.content_ms, host.properties_ms);
+            write(line);
         }
-        WIN32_FILE_ATTRIBUTE_DATA data{};
-        GetFileAttributesExW(warm.c_str(), GetFileExInfoStandard, &data);
-        const uint64_t modified = (static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32) |
-                                  data.ftLastWriteTime.dwLowDateTime;
-        const auto host = s.renderer.BenchHoverPreview(warm, data.dwFileAttributes, 9, modified, 1024, timeout_ms,
-                                                       properties_first);
-        char line[256];
-        snprintf(line, sizeof(line), "#host_start\t\t9\t%s\t0\t0\t%.1f\t%.1f\t0\t0\t-1\t-1\n",
-                 BenchResultName(host.result), host.content_ms, host.properties_ms);
-        write(line);
     }
     for (const auto& path : files) {
         WIN32_FILE_ATTRIBUTE_DATA data{};

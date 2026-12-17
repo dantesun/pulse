@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include "portable_data_root.h"
 #include <string>
 #include <string_view>
 
@@ -51,11 +52,9 @@ public:
     ~Batch() noexcept {
         try {
         if (!enabled_ || data_.empty()) return;
-        wchar_t local[32768]{};
-        const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, 32768);
-        if (!n || n >= 32768) return;
-        std::wstring path = std::wstring(local) + L"\\Pulse";
-        CreateDirectoryW(path.c_str(), nullptr);
+        const std::wstring root = pulse::data::Root();
+        if (root.empty() || !pulse::data::EnsureDirectory(root)) return;
+        std::wstring path = root;
         path += L"\\pulse_context_ui.log";
         WIN32_FILE_ATTRIBUTE_DATA attr{};
         if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &attr) &&

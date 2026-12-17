@@ -976,13 +976,15 @@ HitTestResult MainRenderer::HitTest(const WindowViewModel& vm, const D2D1_RECT_F
                 if (ContainsPt(lay.hints_row, x, y)) {
                     r.region = HitTestResult::SettingsToggle; r.index = 24; return r;
                 }
-                for (int i = 0; i < 3; ++i) {
+                for (int i = 0; i < 4; ++i) {
                     if (!vm.settings_diagnostics_exporting &&
                         ContainsPt(lay.diagnostics_action[i], x, y)) {
                         r.region = HitTestResult::SettingsDiagnosticsAction;
-                        r.index = i;
+                        r.index = i == 3 ? 6 : i;
                         return r;
                     }
+                }
+                for (int i = 0; i < 3; ++i) {
                     // 备份与迁移: indexes 3..5 (SettingsController::DiagnosticsAction).
                     if (!vm.settings_transfer_busy && ContainsPt(lay.transfer_action[i], x, y)) {
                         r.region = HitTestResult::SettingsDiagnosticsAction;

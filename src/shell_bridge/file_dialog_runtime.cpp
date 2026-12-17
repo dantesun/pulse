@@ -1,8 +1,8 @@
 #include "dialog_application_identity.h"
 #if defined(PULSE_DIALOG_HISTORY_GLOBAL)
+#include "../common/portable_data_root.h"
 #include "../common/runtime_log.h"
 #include <shellapi.h>
-#include <shlobj.h>
 #endif
 #include "../common/dialog_admin_trust.h"
 #include "../common/dialog_bundle.h"
@@ -223,11 +223,8 @@ void EnsureGlobalLog(Configuration& state) {
     namespace log = pulse::diagnostics::runtime;
     std::call_once(state.global_log_once, [&state] {
         if (!log::Enabled()) {
-            PWSTR root = nullptr;
-            if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &root))) {
-                const std::wstring directory(root); CoTaskMemFree(root);
-                log::Initialize(directory + L"\\Pulse", "dialog_runtime");
-            }
+            const std::wstring directory = pulse::data::Root();
+            if (!directory.empty()) log::Initialize(directory, "dialog_runtime");
         }
         const auto& identity = shell::application_identity::CurrentApplication();
         log::TextEvent("dialog_identity", {{"app_basename", identity.basename}},

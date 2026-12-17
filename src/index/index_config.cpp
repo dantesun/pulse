@@ -2,6 +2,7 @@
 #include "../fs/drive_kind.h"
 #include "index_directory_security.h"
 #include "../common/config_json.h"
+#include "../common/portable_data_root.h"
 #include "../common/json_utils.h"
 #include "../common/utf8_file.h"
 #include <algorithm>
@@ -264,11 +265,10 @@ std::wstring NormalizeVolumeId(std::wstring id) {
 }
 
 std::wstring MachineDataRoot() {
-    std::wstring root = KnownFolder(CSIDL_COMMON_APPDATA);
+    const std::wstring root = pulse::data::Root();
     if (root.empty()) return {};
-    const std::wstring pulse = root + L"\\Pulse";
-    if (!EnsureMachineDirectory(pulse)) return {};
-    return pulse;
+    if (!pulse::data::EnsureDirectory(root)) return {};
+    return root;
 }
 
 std::wstring MachineIndexRoot() {
@@ -284,10 +284,9 @@ bool ProtectIndexDirectory(const std::wstring& path) {
 }
 
 std::wstring UserIndexRoot() {
-    std::wstring root = KnownFolder(CSIDL_LOCAL_APPDATA);
-    if (root.empty()) return {};
-    const std::wstring pulse = root + L"\\Pulse";
-    if (!EnsureDirectory(pulse)) return {};
+    const std::wstring pulse = pulse::data::Root();
+    if (pulse.empty()) return {};
+    if (!pulse::data::EnsureDirectory(pulse)) return {};
     return pulse;
 }
 

@@ -9,6 +9,7 @@
 #include "../ipc/picker_client.h"
 #endif
 #include "../common/process_token_restriction.h"
+#include "../common/portable_data_root.h"
 #include "file_dialog_class_factory.h"
 #include "file_dialog_generation.h"
 #include "file_dialog_runtime.h"
@@ -382,11 +383,11 @@ void Initialize(bool queue_reveal = true) {
     static std::once_flag once;
     std::call_once(once, [queue_reveal] {
         PinModule();
-        PWSTR root = nullptr;
-        const HRESULT folder_status = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &root);
+        const std::wstring root = pulse::data::Root();
+        const HRESULT folder_status = root.empty() ? E_FAIL : S_OK;
         direct_reveal_folder_status.store(folder_status);
         if (SUCCEEDED(folder_status)) {
-            log::Initialize(std::wstring(root) + L"\\Pulse", "dialog_auto");
+            log::Initialize(root, "dialog_auto");
             const auto& identity = shell::application_identity::CurrentApplication();
             log::TextEvent("dialog_identity", {{"app_basename", identity.basename}},
                 {{"app_image_id", identity.image_id}, {"app_instance_id", identity.instance_id},
@@ -395,7 +396,6 @@ void Initialize(bool queue_reveal = true) {
             LogModule("loaded_bridge", module);
             LogModule("caller_process", GetModuleHandleW(nullptr));
             LogCallerSecurityContext();
-            CoTaskMemFree(root);
         }
         // Never patch executable pages inside DllMain or the caller's loader lock.
         // The pinned worker owns installation; failure leaves the shell native.

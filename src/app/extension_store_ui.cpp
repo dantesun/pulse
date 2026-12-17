@@ -27,6 +27,7 @@
 #include "../common/json_value.h"
 #include "../common/runtime_log.h"
 #include "../../sdk/native/include/pulse/abi.h"
+#include "../common/portable_data_root.h"
 #include "pulse_version.h"
 #include <shobjidl.h>
 #include <algorithm>
@@ -109,9 +110,7 @@ public:
     explicit ExtensionStoreController(bool persist) {
         root = extensions::PackageStoreRoot();
         if (root.empty() && persist && extensions::PackageCount() == 0) {
-            wchar_t base[32768]{};
-            const auto count = GetEnvironmentVariableW(L"LOCALAPPDATA", base, 32768);
-            if (count && count < 32768) root = std::filesystem::path(base) / L"Pulse" / L"extensions";
+            root = pulse::data::Subpath(L"extensions");
         }
         if (!root.empty() && !root.is_absolute()) root.clear();
         if (!root.empty()) {

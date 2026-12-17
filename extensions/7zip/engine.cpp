@@ -3,6 +3,7 @@
 #include "engine.h"
 #include "sevenzip_com.h"
 #include "extract_plan.h"
+#include "../../src/common/portable_data_root.h"
 #include <bcrypt.h>
 #include <winioctl.h>
 #include <algorithm>
@@ -571,15 +572,19 @@ public:
             RemoveDirectoryW(LongPath(path_.wstring()).c_str());
         }
     }
-    // In `parent`, else PULSE_7ZIP_TEMP, else the user's temporary folder. When that is refused
-    // (security software may block writes to %TEMP%), a hidden folder in `fallback` is used.
+    // In `parent`, else PULSE_7ZIP_TEMP, else Pulse's portable temp folder. When that is refused
+    // (security software may block writes), a hidden folder in `fallback` is used.
     const fs::path& Create(const fs::path& parent = {}, const fs::path& fallback = {}) {
         fs::path root = parent;
         if (root.empty()) {
             wchar_t buffer[MAX_PATH + 1]{};
             const DWORD length = GetEnvironmentVariableW(L"PULSE_7ZIP_TEMP", buffer, MAX_PATH);
-            if (!length || length >= MAX_PATH) GetTempPathW(MAX_PATH, buffer);
-            root = buffer;
+            if (length && length < MAX_PATH) {
+                root = buffer;
+            } else {
+                const std::wstring temp = pulse::data::Subpath(L"Temp");
+                if (!temp.empty() && pulse::data::EnsureDirectory(temp)) root = temp;
+            }
         }
         DWORD error = TryCreate(root);
         if (path_.empty() && parent.empty() && !fallback.empty()) {
@@ -592,6 +597,7 @@ public:
     }
 private:
     DWORD TryCreate(const fs::path& root) {
+        if (root.empty()) return ERROR_BAD_PATHNAME;
         DWORD error = ERROR_SUCCESS;
         for (int attempt = 0; attempt < 100 && path_.empty(); ++attempt) {
             auto candidate = root / (L".PulseZip-" + std::to_wstring(GetCurrentProcessId()) + L"-" +

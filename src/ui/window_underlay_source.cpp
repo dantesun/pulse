@@ -3,6 +3,7 @@
 #include "../common/desktop_video_glass_ipc.h"
 #include "../common/json_utils.h"
 #include "../common/os_version.h"
+#include "../common/portable_data_root.h"
 #include <d2d1_1.h>
 #include <d3d11_1.h>
 #include <d3d11_4.h>
@@ -442,12 +443,8 @@ bool QueryDeviceAdapterLuid(ID3D11Device* gpu, LUID& out) noexcept {
 std::wstring QueryVideoWallpaperPosterPath() noexcept {
     try {
         if (!IsDesktopSurfaceVisible()) return {};
-        wchar_t appdata[MAX_PATH * 2]{};
-        const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", appdata, static_cast<DWORD>(std::size(appdata)));
-        if (!n || n >= std::size(appdata)) return {};
-        std::wstring jp(appdata, n);
-        if (!jp.empty() && jp.back() != L'\\' && jp.back() != L'/') jp.push_back(L'\\');
-        jp += L"Pulse\\desktop_layout_state.json";
+        const std::wstring jp = pulse::data::Subpath(L"desktop_layout_state.json");
+        if (jp.empty()) return {};
 
         WIN32_FILE_ATTRIBUTE_DATA st{};
         if (!GetFileAttributesExW(jp.c_str(), GetFileExInfoStandard, &st)) return {};

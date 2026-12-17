@@ -1,4 +1,5 @@
 #include "start_pin_client.h"
+#include "../common/portable_data_root.h"
 #include "../start_pin/protocol.h"
 #include <shlobj.h>
 #include <shldisp.h>
@@ -48,10 +49,10 @@ HRESULT Invoke(const std::wstring& path, bool pin) {
         PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
         1, 65536, 65536, 0, security.get()));
     if (!pipe) return HRESULT_FROM_WIN32(GetLastError());
-    wchar_t temp[32768]{}; const auto length = GetTempPathW(32768, temp);
-    if (!length || length >= 32768) return HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME);
+    const std::wstring temp = pulse::data::Subpath(L"Temp");
+    if (temp.empty() || !pulse::data::EnsureDirectory(temp)) return HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME);
     RequestFile request_file;
-    request_file.path = std::wstring(temp) + nonce + L".pulse-start-pin";
+    request_file.path = temp + L"\\" + nonce + L".pulse-start-pin";
     {
         Handle file(CreateFileW(request_file.path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, security.get(),
                                 CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, nullptr));

@@ -2,6 +2,7 @@
 #include "companion_appearance.h"
 #include "dialog_classifier.h"
 #include "../common/dialog_bridge_state.h"
+#include "../common/portable_data_root.h"
 
 #include <windows.h>
 #include <mutex>
@@ -41,9 +42,9 @@ public:
         if (!stop_) return;
         worker_ = std::thread([this,ui_thread] {
             try {
-                const auto local = KnownFolderPath(FOLDERID_LocalAppData);
-                if (local.empty()) return;
-                const auto dir = local + L"\\Pulse", file = dir + L"\\app.json";
+                const auto dir = pulse::data::Root();
+                if (dir.empty()) return;
+                const auto file = dir + L"\\app.json";
                 FILETIME last{};
                 DWORD last_size = 0;
                 bool loaded = false;

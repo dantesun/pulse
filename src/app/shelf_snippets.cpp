@@ -3,6 +3,7 @@
 #include "../common/archiver_temp.h"
 #include "../common/localization.h"
 #include "../common/path_utils.h"
+#include "../common/portable_data_root.h"
 #include "../fs/fs_snapshot.h"
 #include "../ops/virtual_file_drop.h"
 #include "../ui/bandizip_fast_drop.h"
@@ -433,23 +434,11 @@ bool InsideDir(const std::wstring& path, const std::wstring& dir) {
 } // namespace
 
 std::wstring DefaultShelfSnippetsDir() {
-    wchar_t fixture[MAX_PATH]{};
-    const auto len = GetEnvironmentVariableW(L"PULSE_TEST_DATA_DIR", fixture, ARRAYSIZE(fixture));
-    if (len > 0 && len < ARRAYSIZE(fixture)) {
-        const auto dir = (std::filesystem::path(fixture) / L"shelf").wstring();
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        return ec ? std::wstring{} : dir;
-    }
-    PWSTR local = nullptr;
-    std::wstring dir;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &local)) && local) {
-        dir = std::wstring(local) + L"\\Pulse\\shelf";
-        CoTaskMemFree(local);
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-    }
-    return dir;
+    const auto dir = pulse::data::Subpath(L"shelf");
+    if (dir.empty()) return {};
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    return ec ? std::wstring{} : dir;
 }
 
 const wchar_t* SnippetMaterializedExt(TrayContentKind kind) noexcept {

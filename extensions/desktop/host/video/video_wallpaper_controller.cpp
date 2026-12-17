@@ -2,6 +2,7 @@
 #include "host/video/video_wallpaper_controller.h"
 #include "host/video/video_visibility.h"
 #include "ipc/desktop_ipc.h"
+#include "../../../../src/common/portable_data_root.h"
 
 #include <dwmapi.h>
 #include <shellapi.h>
@@ -28,9 +29,11 @@ void VideoLifecycleLog(const char* fmt, ...) noexcept {
     va_start(args, fmt);
     std::vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
-    wchar_t local_app[MAX_PATH]{};
-    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, local_app))) return;
-    const fs::path path = fs::path(local_app) / L"Pulse" / L"pulse_desktop_host.log";
+    const std::wstring root = pulse::data::Root();
+    if (root.empty() || !pulse::data::EnsureDirectory(root)) return;
+    const std::wstring log_path = pulse::data::Subpath(L"pulse_desktop_host.log");
+    if (log_path.empty()) return;
+    const fs::path path(log_path);
     FILE* f = nullptr;
     if (_wfopen_s(&f, path.c_str(), L"ab") == 0 && f) {
         SYSTEMTIME st{};

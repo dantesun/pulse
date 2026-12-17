@@ -2,18 +2,16 @@
 #include "content_search_protocol.h"
 #include "mounted_scope.h"
 #include "../common/current_user_security.h"
+#include "../common/portable_data_root.h"
 #include <algorithm>
 #include <cwctype>
 
 namespace pulse::index::config_storage {
 inline bool SameStoredPath(const std::wstring& a, const std::wstring& b) { return mounted::PathEqual(a, b); }
 inline std::wstring DatabasePath() {
-    wchar_t base[32768]{};
-    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, ARRAYSIZE(base));
-    if (!n || n >= ARRAYSIZE(base)) return {};
-    std::wstring dir = std::wstring(base) + L"\\Pulse";
+    std::wstring dir = pulse::data::Root();
+    if (dir.empty() || !pulse::data::EnsureDirectory(dir)) return {};
     CurrentUserSecurityAttributes security;
-    CreateDirectoryW(dir.c_str(), security ? security.get() : nullptr);
     dir += L"\\ContentIndex";
     CreateDirectoryW(dir.c_str(), security ? security.get() : nullptr);
     return dir + L"\\content-v1.sqlite";

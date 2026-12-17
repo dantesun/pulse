@@ -3490,7 +3490,7 @@ struct SettingsLayout {
     D2D1_RECT_F apps_row[2]{};  // LumenPDF, LumaShot
     D2D1_RECT_F diagnostics_card{};
     D2D1_RECT_F diagnostics_perf{};
-    D2D1_RECT_F diagnostics_action[3]{};
+    D2D1_RECT_F diagnostics_action[4]{};
     D2D1_RECT_F transfer_card{};       // 备份与迁移
     D2D1_RECT_F transfer_action[3]{};  // export, import, restore / restart (empty: hidden)
     D2D1_RECT_F update_card{};

@@ -665,10 +665,10 @@ SettingsLayout MakeSettingsLayout(const WindowViewModel& vm, const D2D1_RECT_F& 
         }
 
         const bool compact_diagnostics = card_right - card_left < 650.0f * scale;
-        const float diagnostics_h = (compact_diagnostics ? 288.0f : 208.0f) * scale;
+        const float diagnostics_h = (compact_diagnostics ? 328.0f : 208.0f) * scale;
         l.diagnostics_card = D2D1::RectF(card_left, y, card_right, y + diagnostics_h);
         l.diagnostics_perf = D2D1::RectF(card_left + 8.0f * scale, y + 86.0f * scale,
-                                         card_right - 8.0f * scale, y + 142.0f * scale);
+                                        card_right - 8.0f * scale, y + 142.0f * scale);
         const float gap = 8.0f * scale;
         const float action_left = card_left + 16.0f * scale;
         const float action_right = card_right - 16.0f * scale;
@@ -676,22 +676,23 @@ SettingsLayout MakeSettingsLayout(const WindowViewModel& vm, const D2D1_RECT_F& 
             pulse::l10n::StringId::OpenDiagnostics,
             pulse::l10n::StringId::ClearDiagnostics,
             pulse::l10n::StringId::ExportDiagnostics,
+            pulse::l10n::StringId::LegacyImportButton,
         };
-        float diag_w[3]{};
-        for (int i = 0; i < 3; ++i)
+        float diag_w[4]{};
+        for (int i = 0; i < 4; ++i)
             diag_w[i] = label_btn_w(pulse::l10n::Get(kDiagLabels[i]));
         if (compact_diagnostics) {
-            for (int i = 0; i < 3; ++i) {
+            for (int i = 0; i < 4; ++i) {
                 const float top = y + (152.0f + i * 40.0f) * scale;
                 l.diagnostics_action[i] = D2D1::RectF(action_left, top, action_right,
                                                       top + 32.0f * scale);
             }
         } else {
             const float available = action_right - action_left;
-            const float equal = (available - gap * 2.0f) / 3.0f;
-            const float measured_total = diag_w[0] + diag_w[1] + diag_w[2] + gap * 2.0f;
+            const float measured_total = diag_w[0] + diag_w[1] + diag_w[2] + diag_w[3] + gap * 3.0f;
+            const float equal = (available - gap * 3.0f) / 4.0f;
             float left = action_left;
-            for (int i = 0; i < 3; ++i) {
+            for (int i = 0; i < 4; ++i) {
                 const float width = measured_total > available ? equal : diag_w[i];
                 const float top = y + 160.0f * scale;
                 l.diagnostics_action[i] = D2D1::RectF(left, top, left + width,

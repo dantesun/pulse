@@ -9,6 +9,7 @@
 #include "single_instance_coordinator.h"
 #include "app_internal.h"
 #include "../common/localization.h"
+#include "../common/portable_data_root.h"
 
 #include <shlobj.h>
 #include <shlwapi.h>
@@ -53,12 +54,7 @@ std::wstring ModulePath() {
 }
 
 std::wstring IconDirectory() {
-    PWSTR base = nullptr;
-    std::wstring dir;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &base)) && base)
-        dir = std::wstring(base) + L"\\Pulse\\tagicons";
-    CoTaskMemFree(base);
-    return dir;
+    return pulse::data::Subpath(L"tagicons");
 }
 
 size_t Signature(const AppState& s) {

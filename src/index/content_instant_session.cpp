@@ -6,6 +6,7 @@
 #include "document_reader.h"
 #include "index_feed.h"
 #include "../fs/fs_watch.h"
+#include "../common/portable_data_root.h"
 #include <algorithm>
 #include <condition_variable>
 #include <cstdio>
@@ -48,9 +49,8 @@ void LogSubscriptionFailure(const Changes& state, uint64_t generation, size_t pe
         std::filesystem::path root;
         if (count && count < ARRAYSIZE(directory)) root = directory;
         else {
-            count = GetEnvironmentVariableW(L"LOCALAPPDATA", directory, ARRAYSIZE(directory));
-            if (!count || count >= ARRAYSIZE(directory)) return;
-            root = std::filesystem::path(directory) / L"Pulse" / L"logs";
+            root = pulse::data::Subpath(L"logs");
+            if (root.empty()) return;
         }
         std::error_code error;
         std::filesystem::create_directories(root, error);

@@ -1,4 +1,5 @@
 #include "drop_staging.h"
+#include "../common/portable_data_root.h"
 #include "../common/vmware_transfer_path.h"
 
 #include <windows.h>
@@ -145,8 +146,9 @@ std::wstring TempDirectory() {
 }
 
 std::wstring DropStageRoot() {
-    const std::wstring temp = TempDirectory();
-    return temp.empty() ? std::wstring() : temp + L"\\PulseDrop";
+    const std::wstring temp = pulse::data::Subpath(L"Temp");
+    if (temp.empty() || !pulse::data::EnsureDirectory(temp)) return {};
+    return temp + L"\\PulseDrop";
 }
 
 bool IsTemporaryDropSource(const std::wstring& path, const std::wstring& temp_dir,

@@ -2,19 +2,16 @@
 #include "../common/dialog_bundle.h"
 #include "../common/runtime_log.h"
 #include "../common/json_value.h"
+#include "../common/portable_data_root.h"
 #include <windows.h>
-#include <shlobj.h>
 #include <filesystem>
 #include <iostream>
 
 int wmain(int argc, wchar_t** argv) {
     namespace automatic = pulse::dialog_auto;
     namespace log = pulse::diagnostics::runtime;
-    PWSTR local = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local))) {
-        log::Initialize(std::wstring(local) + L"\\Pulse", "dialog_auto_control");
-        CoTaskMemFree(local);
-    }
+    const std::wstring data_root = pulse::data::Root();
+    if (!data_root.empty()) log::Initialize(data_root, "dialog_auto_control");
     DWORD error = ERROR_INVALID_PARAMETER;
     const std::wstring_view command = argc > 1 ? argv[1] : L"";
     const bool json_output = command == L"--status-json" || command == L"--enable-json" || command == L"--disable-for-json" || command == L"--enable-from-json";

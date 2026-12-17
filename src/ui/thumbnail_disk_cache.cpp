@@ -2,6 +2,7 @@
 #include "thumbnail_disk_cache.h"
 #include "thumbnail_decode_policy.h"
 #include "../common/preview_extensions.h"
+#include "../common/portable_data_root.h"
 #include <algorithm>
 #include <cstring>
 #include <cwchar>
@@ -284,8 +285,8 @@ const std::wstring& ThumbnailDiskCache::Root() {
             if (_wcsicmp(value, L"off") != 0) root_ = value;
             return;
         }
-        const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", value, MAX_PATH);
-        if (length > 0 && length < MAX_PATH) root_ = std::wstring(value) + L"\\Pulse\\thumbs";
+        const std::wstring root = pulse::data::Subpath(L"thumbs");
+        if (!root.empty()) root_ = root;
     });
     return root_;
 }

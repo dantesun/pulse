@@ -12,6 +12,7 @@
 #include "metafile_raster.h"
 
 #include "../common/path_utils.h"
+#include "../common/portable_data_root.h"
 #include <objbase.h>
 #include <shlwapi.h>
 #include <wrl/client.h>
@@ -127,7 +128,10 @@ bool RasterizeMetaFile(const std::wstring& path, UINT max_edge,
     }
     const auto shell_path = path::StripExtendedPathPrefix(path);
     Gdiplus::Metafile source(shell_path.c_str());
-    const bool embedded = shell_path.find(L"\\Pulse\\QuickLook\\") != std::wstring::npos;
+    const std::wstring quicklook = pulse::data::Subpath(L"QuickLook");
+    const bool embedded = !quicklook.empty() && shell_path.size() > quicklook.size() &&
+        shell_path[quicklook.size()] == L'\\' &&
+        _wcsnicmp(shell_path.c_str(), quicklook.c_str(), quicklook.size()) == 0;
     return RenderMetafile(source, max_edge, embedded, render_at_target, pixels, width, height, stride,
                           source_width, source_height, error);
 }

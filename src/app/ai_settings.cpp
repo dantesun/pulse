@@ -1,5 +1,6 @@
 #include "ai_settings.h"
 #include "../common/json_value.h"
+#include "../common/portable_data_root.h"
 #include "../common/utf8_file.h"
 #include <windows.h>
 
@@ -46,12 +47,6 @@ bool UsableServiceId(std::string_view id) {
     return true;
 }
 
-std::wstring LocalAppData() {
-    wchar_t root[32768];
-    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", root, static_cast<DWORD>(std::size(root)));
-    return n && n < std::size(root) ? std::wstring(root, n) : std::wstring{};
-}
-
 const char* GrantName(ClientGrant grant) {
     switch (grant) {
     case ClientGrant::Allowed: return "allowed";
@@ -91,8 +86,7 @@ bool SameText(std::wstring_view a, std::wstring_view b) {
 } // namespace
 
 std::wstring AiDirectory() {
-    const std::wstring root = LocalAppData();
-    return root.empty() ? std::wstring{} : root + L"\\Pulse\\ai";
+    return pulse::data::Subpath(L"ai");
 }
 
 std::wstring SettingsPath() {

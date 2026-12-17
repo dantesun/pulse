@@ -1,6 +1,7 @@
 #include "ipc/assistant_availability.h"
 
 #include "../../../src/common/json_value.h"
+#include "../../../src/common/portable_data_root.h"
 
 #include <iterator>
 #include <utility>
@@ -31,10 +32,8 @@ AssistantAvailability::AssistantAvailability(HANDLE pulse_process, std::wstring 
     if (ai_dir.empty()) {
         default_enabled_ = InstallDefault(pulse_process);
         enabled_ = default_enabled_;
-        wchar_t root[32768];
-        const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", root, static_cast<DWORD>(std::size(root)));
-        if (length == 0 || length >= std::size(root)) return;
-        ai_dir = std::wstring(root, length) + L"\\Pulse\\ai";
+        ai_dir = pulse::data::Subpath(L"ai");
+        if (ai_dir.empty()) return;
     }
     path_ = std::move(ai_dir) + L"\\ai.json";
 }

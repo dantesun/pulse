@@ -6,9 +6,8 @@
 #include "../common/app_identity.h"
 #include "../common/runtime_log.h"
 #include "../common/shell_open_entry.h"
+#include "../common/portable_data_root.h"
 #include <windows.h>
-#include <shellapi.h>
-#include <shlobj.h>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -17,10 +16,9 @@ namespace {
 int LaunchFailed(DWORD error, const std::wstring& shell_target, uint64_t phase,
                  pulse::dialog_bundle::ResolveStage bundle_stage = pulse::dialog_bundle::ResolveStage::None) {
     const DWORD native_error = shell_target.empty() ? ERROR_NOT_SUPPORTED : pulse::shell_open_entry::OpenNative(shell_target);
-    PWSTR local = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local))) {
-        pulse::diagnostics::runtime::Initialize(std::wstring(local) + L"\\Pulse", "launcher");
-        CoTaskMemFree(local);
+    const std::wstring data_root = pulse::data::Root();
+    if (!data_root.empty()) {
+        pulse::diagnostics::runtime::Initialize(data_root, "launcher");
         pulse::diagnostics::runtime::Event("shell_entry_launch_failed", {{"phase", phase}, {"error", error},
             {"bundle_stage", static_cast<uint64_t>(bundle_stage)},
             {"native_attempted", shell_target.empty() ? 0u : 1u}, {"native_error", native_error}},

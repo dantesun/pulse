@@ -1085,8 +1085,9 @@ void MainRenderer::DrawSettings(const WindowViewModel& vm, const D2D1_RECT_F& re
             pulse::l10n::StringId::OpenDiagnostics,
             pulse::l10n::StringId::ClearDiagnostics,
             pulse::l10n::StringId::ExportDiagnostics,
+            pulse::l10n::StringId::LegacyImportButton,
         };
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 4; ++i) {
             fluent::ControlState state{};
             state.enabled = !vm.settings_diagnostics_exporting;
             state.hovered = state.enabled &&

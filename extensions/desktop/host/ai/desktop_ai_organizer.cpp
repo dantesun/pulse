@@ -1,6 +1,8 @@
 // desktop_ai_organizer.cpp - Native AI Desktop Organizer integrated directly with
 // Pulse's built-in AI Assistant (%LOCALAPPDATA%\Pulse\ai\ai.json + DPAPI model_key*.bin).
 #include "host/ai/desktop_ai_organizer.h"
+#include "../../../../src/common/portable_data_root.h"
+#include "../../../../src/common/network_diagnostics.h"
 
 #include <dpapi.h>
 #include <winhttp.h>
@@ -497,10 +499,7 @@ bool UsableHttpUrl(std::string_view url) noexcept {
 }
 
 std::wstring DefaultPulseAiDir() {
-    wchar_t root[32768]{};
-    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", root, ARRAYSIZE(root));
-    if (n == 0 || n >= ARRAYSIZE(root)) return {};
-    return std::wstring(root, n) + L"\\Pulse\\ai";
+    return pulse::data::Subpath(L"ai");
 }
 
 bool ReadFileBytesBounded(const std::wstring& path, size_t max_bytes, std::vector<BYTE>& out) {
@@ -1848,18 +1847,14 @@ bool PerformChatCompletionCall(const std::shared_ptr<AiOrganizeSession::Impl>& i
     out_raw_error_body.clear();
     out_net_error.clear();
 
-    WinHttpHandle session(WinHttpOpen(L"PulseDesktopAI/1.0",
-                                      WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                                      WINHTTP_NO_PROXY_NAME,
-                                      WINHTTP_NO_PROXY_BYPASS, 0));
-    if (!session.h) {
-        session.h = WinHttpOpen(L"PulseDesktopAI/1.0",
-                                WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-                                WINHTTP_NO_PROXY_NAME,
-                                WINHTTP_NO_PROXY_BYPASS, 0);
-    }
+    pulse::netdiag::ApplyConfiguredHttpProxy();
+    pulse::netdiag::NetworkTransaction tx("desktop", "desktop_ai",
+        std::wstring_view(url.host), L"POST");
+    WinHttpHandle session(pulse::netdiag::OpenConfiguredPulseWinHttpSession(L"PulseDesktopAI/1.0"));
     if (!session.h) {
         out_net_error = L"无法初始化 WinHTTP 会话";
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
         return false;
     }
 
@@ -1878,6 +1873,8 @@ bool PerformChatCompletionCall(const std::shared_ptr<AiOrganizeSession::Impl>& i
     WinHttpHandle connect(WinHttpConnect(session.h, url.host.c_str(), url.port, 0));
     if (!connect.h) {
         out_net_error = L"无法连接至 AI 服务主机: " + url.host;
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
         return false;
     }
 
@@ -1887,6 +1884,8 @@ bool PerformChatCompletionCall(const std::shared_ptr<AiOrganizeSession::Impl>& i
                                        url.secure ? WINHTTP_FLAG_SECURE : 0);
     if (!req) {
         out_net_error = L"无法创建 HTTP 请求";
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
         return false;
     }
 
@@ -1894,6 +1893,8 @@ bool PerformChatCompletionCall(const std::shared_ptr<AiOrganizeSession::Impl>& i
         std::lock_guard<std::mutex> lock(impl->mu);
         if (impl->cancelled.load(std::memory_order_acquire)) {
             WinHttpCloseHandle(req);
+            tx.SetWinHttpError(static_cast<uint32_t>(ERROR_CANCELLED));
+            tx.Finish("cancelled");
             return false;
         }
         impl->active_request = req;
@@ -1913,17 +1914,24 @@ bool PerformChatCompletionCall(const std::shared_ptr<AiOrganizeSession::Impl>& i
         static_cast<DWORD>(request_body.size()),
         0);
     if (!sent || !WinHttpReceiveResponse(req, nullptr)) {
-        if (!impl->cancelled.load(std::memory_order_acquire)) {
+        const DWORD error = GetLastError();
+        const bool was_cancelled = impl->cancelled.load(std::memory_order_acquire);
+        if (!was_cancelled) {
             out_net_error = L"网络连接中断或无法访问 AI 服务端点";
         }
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish(was_cancelled || error == ERROR_WINHTTP_OPERATION_CANCELLED ||
+            error == ERROR_CANCELLED ? "cancelled" : "network_error");
         return false;
     }
 
+    tx.SetRedirected(pulse::netdiag::RequestWasRedirected(req, std::wstring_view(url.host)));
     DWORD status_code = 0;
     DWORD status_sz = sizeof(status_code);
     WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                         WINHTTP_HEADER_NAME_BY_INDEX, &status_code, &status_sz, WINHTTP_NO_HEADER_INDEX);
     out_http_status = static_cast<int>(status_code);
+    tx.SetStatus(static_cast<uint32_t>(status_code));
 
     std::string raw_response;
     std::string sse_pending;
@@ -1934,9 +1942,14 @@ bool PerformChatCompletionCall(const std::shared_ptr<AiOrganizeSession::Impl>& i
     for (;;) {
         DWORD read = 0;
         if (!WinHttpReadData(req, chunk.data(), static_cast<DWORD>(chunk.size()), &read)) {
-            if (!impl->cancelled.load(std::memory_order_acquire)) {
+            const DWORD error = GetLastError();
+            const bool was_cancelled = impl->cancelled.load(std::memory_order_acquire);
+            if (!was_cancelled) {
                 out_net_error = L"读取 AI 响应流时连接中断";
             }
+            tx.SetWinHttpError(static_cast<uint32_t>(error));
+            tx.Finish(was_cancelled || error == ERROR_WINHTTP_OPERATION_CANCELLED ||
+                error == ERROR_CANCELLED ? "cancelled" : "network_error");
             return false;
         }
         if (read == 0) break;
@@ -1982,8 +1995,15 @@ bool PerformChatCompletionCall(const std::shared_ptr<AiOrganizeSession::Impl>& i
         if (sse_done || impl->cancelled.load(std::memory_order_acquire)) break;
     }
 
-    if (impl->cancelled.load(std::memory_order_acquire)) return false;
-    if (status_code != 200) return false;
+    if (impl->cancelled.load(std::memory_order_acquire)) {
+        tx.SetWinHttpError(static_cast<uint32_t>(ERROR_CANCELLED));
+        tx.Finish("cancelled");
+        return false;
+    }
+    if (status_code != 200) {
+        tx.Finish(status_code ? "http_error" : "network_error");
+        return false;
+    }
 
     // Fallback for servers/relays returning a single non-SSE JSON completion body.
     if (!saw_sse_data && out_assembled_content.empty() && !raw_response.empty()) {
@@ -1999,7 +2019,9 @@ bool PerformChatCompletionCall(const std::shared_ptr<AiOrganizeSession::Impl>& i
         }
     }
 
-    return !out_assembled_content.empty();
+    const bool has_content = !out_assembled_content.empty();
+    tx.Finish(has_content ? "ok" : "network_error");
+    return has_content;
 }
 
 void RunAiSessionWorker(std::shared_ptr<AiOrganizeSession::Impl> impl,

@@ -15,6 +15,7 @@
 #include "../common/picker_save_request.h"
 #include "../common/display_path.h"
 #include "../common/utf8_file.h"
+#include "../common/portable_data_root.h"
 #include "win_e_fast_entry.h"
 #include "native_explorer.h"
 #include "menu_usage.h"
@@ -296,8 +297,9 @@ bool TestAiBroker() {
     wchar_t env[MAX_PATH]{};
     const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", env, MAX_PATH);
     PWSTR real = nullptr;
-    bool elsewhere = false;
-    if (n > 0 && n < MAX_PATH && SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &real)))
+    bool elsewhere = pulse::data::IsTestIsolationEnvironment();
+    if (!elsewhere && n > 0 && n < MAX_PATH &&
+        SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &real)))
         elsewhere = _wcsicmp(env, real) != 0;
     CoTaskMemFree(real);
     return elsewhere;
@@ -2574,6 +2576,24 @@ LRESULT CALLBACK WndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
                     l10n::Get(l10n::StringId::DiagnosticsExportLocation).c_str(), L"diagnostics_export");
             };
             settings_callbacks.export_diagnostics = ExportAppDiagnostics;
+            settings_callbacks.confirm_legacy_import = [s](const std::wstring& source,
+                                                           const std::wstring& target) {
+                std::wstring message = l10n::Get(l10n::StringId::LegacyImportConfirmMessage);
+                for (const auto& [key, value] : {std::pair{L"{source}", source},
+                                                 std::pair{L"{target}", target}}) {
+                    const size_t at = message.find(key);
+                    if (at != std::wstring::npos) message.replace(at, key.size(), value);
+                }
+                ui::ConfirmDialogSpec spec;
+                spec.title = l10n::Get(l10n::StringId::LegacyImportConfirmTitle);
+                spec.message = std::move(message);
+                spec.confirm_text = l10n::Get(l10n::StringId::LegacyImportButton);
+                spec.tone = ui::ConfirmTone::Question;
+                spec.glyph = L"\xE8B5";  // Import
+                spec.default_choice = ui::ConfirmChoice::Cancel;
+                return ui::ShowConfirmDialog(app::CurrentWindow(*s).hwnd, spec,
+                                             s->darkMode, s->accentColor);
+            };
             settings_callbacks.settings_transfer = [s](int action) {
                 SettingsTransferAction(app::CurrentWindow(*s), action);
             };
@@ -5048,6 +5068,22 @@ LRESULT CALLBACK WndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
             const auto effect = s->settings.CompleteTask(*result, s->index.ServiceInstalled());
             if (app::IsSettingsTransferTask(result->task.kind))
                 FinishSettingsTransfer(app::CurrentWindow(*s), *result);
+            if (result->task.kind == app::SettingsTaskKind::LegacyImport) {
+                if (result->ok) {
+                    ui::ConfirmDialogSpec spec;
+                    spec.title = l10n::Get(l10n::StringId::LegacyImportConfirmTitle);
+                    spec.message = l10n::Get(l10n::StringId::LegacyImportSuccess);
+                    spec.confirm_text = l10n::Get(l10n::StringId::SettingsRestartNow);
+                    spec.single_button = true;
+                    spec.tone = ui::ConfirmTone::Info;
+                    spec.glyph = L"\xE73E";
+                    ui::ShowConfirmDialogEx(hwnd, spec, s->darkMode, s->accentColor);
+                    RestartPulse(*s);
+                } else if (!result->error.empty()) {
+                    s->notification_toast.Show(hwnd,
+                        l10n::Get(l10n::StringId::LegacyImportConfirmTitle), result->error);
+                }
+            }
             if (!result->ok && result->task.kind == app::SettingsTaskKind::ConfigureIndexPath &&
                 !result->error.empty()) {
                 s->notification_toast.Show(hwnd, l10n::Get(l10n::StringId::IndexLocation), result->error);
@@ -6246,12 +6282,11 @@ static void InstallVfsThumbnailSource() {
                 L".tif", L".tiff", L".ico", L".heic", L".heif", L".avif", L".jxr", L".wdp", L".svg"};
             if (std::none_of(std::begin(kPictures), std::end(kPictures),
                              [&](const wchar_t* known) { return ext == known; })) return false;
-            wchar_t temp[MAX_PATH + 2]{};
-            const DWORD n = GetTempPathW(static_cast<DWORD>(std::size(temp)), temp);
-            if (n == 0 || n >= std::size(temp)) return false;
+            const std::wstring temp_root = pulse::data::Subpath(L"Temp");
+            if (temp_root.empty()) return false;
             std::error_code ec;
             const std::filesystem::path dir =
-                std::filesystem::path(std::wstring_view(temp, n)) / L"Pulse" / L"vfs_cache" / L"thumbs";
+                std::filesystem::path(temp_root) / L"vfs_cache" / L"thumbs";
             static std::once_flag swept;
             std::call_once(swept, [&] {
                 std::error_code walk;
@@ -6313,6 +6348,22 @@ int RunThemeDialogsProbe();
 #endif
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR, int nCmdShow) {
+    // Every writable Pulse state lives beside the executable. Publish the chosen
+    // root before any helper or diagnostics writer starts; never fall back to
+    // the user profile or %TEMP%.
+    const std::wstring data_root = pulse::data::Root();
+    DWORD data_root_error = ERROR_SUCCESS;
+    if (!pulse::data::CheckRootWritable(data_root, data_root_error)) {
+        std::wstring message = L"Pulse 无法在程序目录旁创建可写的数据目录：\n" + data_root +
+            L"\n\n错误码：" + std::to_wstring(data_root_error) +
+            L"\n\n请将 Pulse 移到可写目录后再启动。";
+        message += L"\n\nPulse cannot create a writable data directory beside its executable:\n" +
+            data_root + L"\nError: " + std::to_wstring(data_root_error) +
+            L"\nMove Pulse to a writable directory and try again.";
+        MessageBoxW(nullptr, message.c_str(), L"Pulse", MB_OK | MB_ICONERROR);
+        return 2;
+    }
+    pulse::data::PublishRootForChildren(data_root);
 #ifdef PULSE_WITH_TEST_HOOKS
     extern DWORD PrepareContextMenuSpeedDesktop(int, wchar_t**);
     const DWORD context_speed_desktop_error = PrepareContextMenuSpeedDesktop(__argc, __wargv);

@@ -16,7 +16,7 @@
 // shown in Settings only. A missing file means no overrides. An unreadable policy blocks activation.
 #pragma once
 #include <windows.h>
-#include <shlobj.h>
+#include "portable_data_root.h"
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -168,13 +168,8 @@ inline bool IsBuiltInSecuritySoftware(std::wstring_view image_path) noexcept {
 // <data_dir>\dialog_takeover_exclusions.txt; data_dir defaults to %LOCALAPPDATA%\Pulse.
 inline std::wstring ListPath(std::wstring data_dir = {}) {
     if (data_dir.empty()) {
-        PWSTR local = nullptr;
-        if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)) || !local) {
-            if (local) CoTaskMemFree(local);
-            return {};
-        }
-        data_dir = std::wstring(local) + L"\\Pulse";
-        CoTaskMemFree(local);
+        data_dir = pulse::data::Root();
+        if (data_dir.empty()) return {};
     }
     while (!data_dir.empty() && (data_dir.back() == L'\\' || data_dir.back() == L'/')) data_dir.pop_back();
     return data_dir.empty() ? std::wstring() : data_dir + L"\\" + kFileName;

@@ -1,4 +1,5 @@
 #include "update_stage.h"
+#include "../common/portable_data_root.h"
 #include <shlobj.h>
 #include <bcrypt.h>
 #include <array>
@@ -114,10 +115,10 @@ bool RemoveUpdateStage(const std::wstring& directory) {
     }
     return RemoveDirectoryW(directory.c_str()) != FALSE;
 }
-void SweepUpdateStages(const std::wstring& local) {
-    Handle pulse_pin{Pin(local + L"\\Pulse")};
+static void SweepUpdateStagesAtRoot(const std::wstring& pulse_root) {
+    Handle pulse_pin{Pin(pulse_root)};
     if (pulse_pin.value == INVALID_HANDLE_VALUE) return;
-    const auto root = local + L"\\Pulse\\UpdateStaging";
+    const auto root = pulse_root + L"\\UpdateStaging";
     Handle root_pin{Pin(root)};
     if (root_pin.value == INVALID_HANDLE_VALUE) return;
     WIN32_FIND_DATAW entry{};
@@ -130,12 +131,15 @@ void SweepUpdateStages(const std::wstring& local) {
     } while (++examined < 128 && FindNextFileW(find, &entry));
     FindClose(find);
 }
+void SweepUpdateStages(const std::wstring& local) {
+    SweepUpdateStagesAtRoot(local + L"\\Pulse");
+}
 void CleanupAbandonedUpdateStagesAsync() noexcept {
     try {
         std::thread([] {
             try {
-                wchar_t local[MAX_PATH]{};
-                if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, local))) SweepUpdateStages(local);
+                const std::wstring root = pulse::data::Root();
+                if (!root.empty()) SweepUpdateStagesAtRoot(root);
             } catch (...) {
                 OutputDebugStringW(L"Pulse update-stage cleanup failed; retained stages will be retried on next startup.\n");
             }

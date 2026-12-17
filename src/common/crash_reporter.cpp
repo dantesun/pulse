@@ -1,5 +1,6 @@
 #include "crash_reporter.h"
 #include "runtime_log.h"
+#include "portable_data_root.h"
 #include "pulse_version.h"
 
 #include <dbghelp.h>
@@ -123,11 +124,8 @@ bool EnsureDirectory(const std::wstring& path) noexcept {
         !(attrs & FILE_ATTRIBUTE_REPARSE_POINT);
 }
 
-std::wstring DefaultDataRoot(bool machine_scope) {
-    wchar_t path[MAX_PATH]{};
-    const int csidl = machine_scope ? CSIDL_COMMON_APPDATA : CSIDL_LOCAL_APPDATA;
-    if (FAILED(SHGetFolderPathW(nullptr, csidl, nullptr, SHGFP_TYPE_CURRENT, path))) return {};
-    return JoinPath(path, L"Pulse");
+std::wstring DefaultDataRoot(bool /*machine_scope*/) {
+    return pulse::data::Root();
 }
 
 std::wstring SafeBuildId() {

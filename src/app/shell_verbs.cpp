@@ -1,4 +1,5 @@
 #include "../common/localization.h"
+#include "../common/portable_data_root.h"
 // shell_verbs.cpp — See shell_verbs.h for the contract.
 #include "shell_verbs.h"
 
@@ -616,11 +617,10 @@ void ResolveStaticVerbIcons(std::vector<StaticVerb>& verbs) {
 }
 
 std::wstring MachineStaticVerbCachePath() {
-    wchar_t dir[MAX_PATH]{};
-    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_COMMON_APPDATA, nullptr, 0, dir))) return {};
-    std::wstring path = std::wstring(dir) + L"\\Pulse";
-    CreateDirectoryW(path.c_str(), nullptr);
-    return path + L"\\shell-verbs.bin";
+    const std::wstring root = pulse::data::Root();
+    if (root.empty()) return {};
+    pulse::data::EnsureDirectory(root);
+    return pulse::data::Subpath(L"shell-verbs.bin");
 }
 
 bool LoadMachineStaticVerbCache(std::unordered_map<std::wstring, std::vector<StaticVerb>>& out) {

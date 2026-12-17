@@ -2,6 +2,7 @@
 #include "system_ctx_packaged.h"
 
 #include "../common/localization.h"
+#include "../common/portable_data_root.h"
 #include "../ipc/ctx_menu_util.h"
 
 #include <objbase.h>
@@ -528,10 +529,7 @@ SystemCtxModel::SystemCtxModel() {
     }
     sub_index_.assign(nav_.size(), 0);
 
-    PWSTR local = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)) && local)
-        data_dir_ = std::wstring(local) + L"\\Pulse\\SystemContextMenu";
-    CoTaskMemFree(local);
+    data_dir_ = pulse::data::Subpath(L"SystemContextMenu");
 }
 
 SystemCtxModel::~SystemCtxModel() {
@@ -695,9 +693,9 @@ bool SystemCtxModel::RunElevated(const std::vector<Op>& ops, std::vector<OpResul
         error = l10n::Get(l10n::StringId::PulseIntegrationExeIsMissing).c_str();
         return false;
     }
-    wchar_t temp[MAX_PATH];
-    if (!GetTempPathW(MAX_PATH, temp)) return false;
-    const std::wstring stem = std::wstring(temp) + L"pulse_sysctx_" + std::to_wstring(GetCurrentProcessId()) + L"_" +
+    const std::wstring temp = pulse::data::Subpath(L"Temp");
+    if (temp.empty() || !pulse::data::EnsureDirectory(temp)) return false;
+    const std::wstring stem = temp + L"\\pulse_sysctx_" + std::to_wstring(GetCurrentProcessId()) + L"_" +
                               std::to_wstring(GetTickCount64());
     const std::wstring batch = stem + L".txt", result = stem + L".result";
     const std::string bytes = Utf8(sysctx::SerializeBatch(ops));

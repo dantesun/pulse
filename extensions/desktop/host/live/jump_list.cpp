@@ -9,6 +9,7 @@
 #include <shobjidl.h>
 #include <appmodel.h>
 #include <wrl/client.h>
+#include "../../../../src/common/portable_data_root.h"
 
 #include <algorithm>
 #include <atomic>
@@ -163,9 +164,9 @@ JumpItem ItemForPath(const std::wstring& parsing_name) {
 // The title the taskbar shows for a link that carries no name string lives in the link's property store, which
 // only the shell reads: the link is written once to a cache file and asked for its title.
 std::wstring LinkTitleFromShell(const BYTE* data, size_t size) {
-    const std::wstring local = KnownFolder(FOLDERID_LocalAppData);
-    if (local.empty() || size == 0) return {};
-    const std::wstring folder = local + L"\\Pulse\\desktop\\jumplist";
+    if (size == 0) return {};
+    const std::wstring folder = pulse::data::Subpath(L"desktop/jumplist");
+    if (folder.empty()) return {};
     uint64_t hash = 0xcbf29ce484222325ull;
     for (size_t i = 0; i < size; ++i) {
         hash ^= data[i];
@@ -175,7 +176,7 @@ std::wstring LinkTitleFromShell(const BYTE* data, size_t size) {
     swprintf_s(name, L"%016llX.lnk", static_cast<unsigned long long>(hash));
     const std::wstring file = folder + L"\\" + name;
     if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
+        if (!pulse::data::EnsureDirectory(folder)) return {};
         HANDLE handle = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (handle == INVALID_HANDLE_VALUE) return {};
         DWORD written = 0;

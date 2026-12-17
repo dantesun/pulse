@@ -4248,9 +4248,10 @@ std::wstring TooltipForHover(AppState& s) {
     case R::SettingsDiagnosticsAction: {
         static constexpr I actions[] = {
             I::OpenDiagnostics, I::ClearDiagnostics, I::ExportDiagnostics,
+            I::LegacyImportButton,
         };
-        return s.hoverControlIndex >= 0 && s.hoverControlIndex < 3
-            ? text(actions[s.hoverControlIndex]) : L"";
+        const int slot = s.hoverControlIndex == 6 ? 3 : s.hoverControlIndex;
+        return slot >= 0 && slot < 4 ? text(actions[slot]) : L"";
     }
     case R::SettingsUpdateAction:
         return text(s.hoverControlIndex == 1 ? I::DownloadUpdate : I::CheckForUpdates);

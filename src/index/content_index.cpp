@@ -21,6 +21,7 @@
 #include "../fs/fs_watch.h"
 #include "../../third_party/sqlite/sqlite3.h"
 #include "../common/current_user_security.h"
+#include "../common/portable_data_root.h"
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -86,15 +87,9 @@ private:
     bool stopping_ = false;
 };
 bool InternalContentPath(const std::wstring& path) {
-    std::wstring profile(256, L'\0');
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", profile.data(), static_cast<DWORD>(profile.size()));
-    if (n >= profile.size()) {
-        profile.resize(n);
-        n = GetEnvironmentVariableW(L"LOCALAPPDATA", profile.data(), static_cast<DWORD>(profile.size()));
-    }
-    if (!n || n >= profile.size()) return false;
-    profile.resize(n);
-    return ContentPathUnder(ContentScopeKey(path), ContentScopeKey(profile + L"\\Pulse"));
+    const std::wstring root = pulse::data::Root();
+    if (root.empty()) return false;
+    return ContentPathUnder(ContentScopeKey(path), ContentScopeKey(root));
 }
 bool ExcludedContentPath(const ContentIndexConfig& config, const std::wstring& path) {
     return InternalContentPath(path) || ContentPathExcluded(config, path);

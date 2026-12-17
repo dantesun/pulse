@@ -1,7 +1,7 @@
 // app_vfs_ops.h - files inside an archive opened as a folder (pulse:vfs: tabs).
 //
 // Taking items out (解压所选到…, Ctrl+C, drag-out) extracts them into a staging
-// folder under %TEMP%\Pulse\vfs_cache first; the normal transfer engine then
+// folder under <PulseData>\Temp\vfs_cache first; the normal transfer engine then
 // moves them to the destination (progress, conflict dialog). Changing the archive
 // (drop / paste in, delete, rename, an opened file saved again) runs one provider
 // modify per action as a Pulse task; the provider keeps one backup, so the

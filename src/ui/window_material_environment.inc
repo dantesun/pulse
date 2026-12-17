@@ -1,6 +1,7 @@
 // Shared popup policy and diagnostics. Also built by the standalone GDI companion,
 // which has no app renderer or D2D compositor to register.
 #include "high_contrast_state.h"
+#include "../common/portable_data_root.h"
 #include <windows.h>
 #include <cstdarg>
 #include <cstdio>
@@ -10,12 +11,9 @@ namespace pulse::ui {
 namespace {
 void AppendMaterialLog(const char* line) {
     static const std::wstring path = []() -> std::wstring {
-        wchar_t dir[MAX_PATH]{};
-        const DWORD count = GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH);
-        if (!count || count >= MAX_PATH) return {};
-        std::wstring folder = std::wstring(dir) + L"\\Pulse";
-        CreateDirectoryW(folder.c_str(), nullptr);
-        return folder + L"\\material.log";
+        const std::wstring folder = pulse::data::Root();
+        if (folder.empty() || !pulse::data::EnsureDirectory(folder)) return {};
+        return pulse::data::Subpath(L"material.log");
     }();
     if (path.empty()) return;
     HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA,

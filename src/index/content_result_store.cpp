@@ -1,6 +1,7 @@
 #include "content_sort_sql.h"
 #include "content_result_store.h"
 #include "../common/current_user_security.h"
+#include "../common/portable_data_root.h"
 #include "../../third_party/sqlite/sqlite3.h"
 #include <algorithm>
 #include <atomic>
@@ -149,11 +150,11 @@ struct ContentResultStore::Impl {
             trim_at = GetTickCount64() + 30000;
         }
         if(db) return true;
-        wchar_t directory[32768]{};
-        if(!GetTempPathW(ARRAYSIZE(directory),directory)) return false;
-        GUID id{}; if(FAILED(CoCreateGuid(&id))) return false;
+        const std::wstring directory = pulse::data::Subpath(L"Temp");
+        if (directory.empty() || !pulse::data::EnsureDirectory(directory)) return false;
+        GUID id{}; if (FAILED(CoCreateGuid(&id))) return false;
         wchar_t token[40]{}; StringFromGUID2(id,token,40);
-        path=std::wstring(directory)+L"Pulse-results-"+token+L".sqlite";
+        path=directory+L"\\Pulse-results-"+token+L".sqlite";
         CurrentUserSecurityAttributes security;
         HANDLE file=CreateFileW(path.c_str(),GENERIC_WRITE,0,security ? security.get() : nullptr,CREATE_NEW,FILE_ATTRIBUTE_TEMPORARY,nullptr);
         if(file==INVALID_HANDLE_VALUE) return false;

@@ -88,7 +88,7 @@ enum class GitBlobSource : uint8_t { Head, Index };
 bool GitReadBlob(const std::wstring& root, GitBlobSource source, const std::wstring& path, std::string& bytes,
                  uint64_t max_bytes, bool* too_large = nullptr);
 
-// Writes `bytes` to a fresh file in %TEMP%\Pulse\git (kept until the window
+// Writes `bytes` to a fresh file in <PulseData>\Temp\git (kept until the window
 // closes; GitCleanupTempFiles removes the folder's stale files).
 std::wstring GitWriteTempFile(std::string_view bytes, const std::wstring& name_hint);
 void GitCleanupTempFiles();

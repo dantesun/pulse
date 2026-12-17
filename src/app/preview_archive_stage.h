@@ -1,6 +1,7 @@
 #pragma once
 
 #include <windows.h>
+#include "../common/portable_data_root.h"
 #include <atomic>
 #include <filesystem>
 #include <memory>
@@ -19,15 +20,14 @@ inline HWND FindOwner(HWND owner, const wchar_t* expected_class) noexcept {
     return nullptr;
 }
 
-// %TEMP%\Pulse\vfs_cache\<pid>_x<seq>: where items wait on their way out.
+// <PulseData>\Temp\vfs_cache\<pid>_x<seq>: where items wait on their way out.
 inline std::wstring VfsStagingDir() {
     static std::atomic<uint64_t> seq{1};
-    wchar_t temp[MAX_PATH + 2]{};
-    const DWORD n = GetTempPathW(static_cast<DWORD>(std::size(temp)), temp);
-    if (n == 0 || n >= std::size(temp)) return {};
-    std::filesystem::path dir(std::wstring_view(temp, n));
+    const std::wstring root = pulse::data::Root();
+    if (root.empty() || !pulse::data::EnsureDirectory(root)) return {};
+    std::filesystem::path dir(root);
     std::error_code ec;
-    for (const auto* part : {L"Pulse", L"vfs_cache"}) {
+    for (const auto* part : {L"Temp", L"vfs_cache"}) {
         dir /= part;
         std::filesystem::create_directory(dir, ec);
         const DWORD attr = GetFileAttributesW(dir.c_str());
@@ -46,16 +46,15 @@ inline std::wstring VfsStagingDir() {
 // cache ancestry on disposal; no archive-controlled path is a cleanup root.
 inline void DiscardStage(const std::wstring& path) noexcept {
     try {
-        wchar_t temp[MAX_PATH + 2]{};
-        const DWORD n = GetTempPathW(static_cast<DWORD>(std::size(temp)), temp);
-        if (!n || n >= std::size(temp)) return;
+        const std::wstring data_root = pulse::data::Root();
+        if (data_root.empty()) return;
         const std::filesystem::path root(path);
-        const auto base = std::filesystem::path(std::wstring_view(temp, n)) / L"Pulse" / L"vfs_cache";
+        const auto base = std::filesystem::path(data_root) / L"Temp" / L"vfs_cache";
         const auto name = root.filename().wstring();
         const auto prefix = std::to_wstring(GetCurrentProcessId()) + L"_x";
         if (root.parent_path() != base || !name.starts_with(prefix) || name.size() == prefix.size() ||
             name.find_first_not_of(L"0123456789", prefix.size()) != std::wstring::npos) return;
-        for (const auto& dir : {base.parent_path(), base, root}) {
+        for (const auto& dir : {std::filesystem::path(data_root), base.parent_path(), base, root}) {
             const DWORD attr = GetFileAttributesW(dir.c_str());
             if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY) ||
                 (attr & FILE_ATTRIBUTE_REPARSE_POINT)) return;

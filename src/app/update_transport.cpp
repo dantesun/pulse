@@ -50,40 +50,71 @@ bool ReadUpdateResponseWithProgress(std::wstring_view url, uint64_t maximum_byte
         error = ERROR_WINHTTP_INVALID_URL;
         return false;
     }
-    if (cancelled) { error = ERROR_CANCELLED; return false; }
     const std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
+    pulse::netdiag::NetworkTransaction tx("app", "update", std::wstring_view(host), L"GET");
+    if (cancelled) {
+        error = ERROR_CANCELLED;
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("cancelled");
+        return false;
+    }
     std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength);
     if (parts.dwExtraInfoLength) path.append(parts.lpszExtraInfo, parts.dwExtraInfoLength);
     if (path.empty()) path = L"/";
     HttpHandle session{OpenPulseWinHttpSession(L"Pulse Update/" PULSE_VERSION_STRING)};
-    if (!session.value) { error = GetLastError(); return false; }
+    if (!session.value) {
+        error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("network_error");
+        return false;
+    }
     WinHttpSetTimeouts(session.value, 5000, 5000, 10000, 10000);
     HttpHandle connection{WinHttpConnect(session.value, host.c_str(), parts.nPort, 0)};
-    if (!connection.value) { error = GetLastError(); return false; }
+    if (!connection.value) {
+        error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("network_error");
+        return false;
+    }
     HttpHandle request{WinHttpOpenRequest(connection.value, L"GET", path.c_str(), nullptr,
         WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)};
-    if (!request.value) { error = GetLastError(); return false; }
+    if (!request.value) {
+        error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("network_error");
+        return false;
+    }
     // GitHub release assets redirect to its CDN. Never follow an HTTPS downgrade.
     DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
     DWORD redirects = 5;
     if (!WinHttpSetOption(request.value, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)) ||
         !WinHttpSetOption(request.value, WINHTTP_OPTION_MAX_HTTP_AUTOMATIC_REDIRECTS, &redirects, sizeof(redirects))) {
         error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("network_error");
         return false;
     }
     const ULONGLONG deadline = GetTickCount64() + 10 * 60 * 1000;
     if (!WinHttpSendRequest(request.value, L"Cache-Control: no-cache\r\n", static_cast<DWORD>(-1),
             WINHTTP_NO_REQUEST_DATA, 0, 0, 0) || !WinHttpReceiveResponse(request.value, nullptr)) {
         error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish(error == ERROR_WINHTTP_OPERATION_CANCELLED || error == ERROR_CANCELLED
+            ? "cancelled" : "network_error");
         return false;
     }
+    tx.SetRedirected(pulse::netdiag::RequestWasRedirected(request.value, std::wstring_view(host)));
     DWORD status = 0, size = sizeof(status);
     if (!WinHttpQueryHeaders(request.value, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
             WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX) || status != 200) {
         category = UpdateError::HttpStatus;
         error = status ? status : GetLastError();
+        if (status) tx.SetStatus(static_cast<uint32_t>(status));
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish(status ? "http_error" : "network_error");
         return false;
     }
+    tx.SetStatus(static_cast<uint32_t>(status));
     wchar_t length_header[32]{};
     DWORD length_size = sizeof(length_header);
     uint64_t total = 0;
@@ -93,29 +124,51 @@ bool ReadUpdateResponseWithProgress(std::wstring_view url, uint64_t maximum_byte
     if (total > maximum_bytes) {
         category = UpdateError::ResponseTooLarge;
         error = ERROR_FILE_TOO_LARGE;
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("limit_exceeded");
         return false;
     }
     if (progress) progress(0, total);
     uint64_t received = 0;
     std::array<char, 64 * 1024> buffer{};
     for (;;) {
-        if (cancelled) { error = ERROR_CANCELLED; return false; }
-        if (GetTickCount64() >= deadline) { error = ERROR_TIMEOUT; return false; }
+        if (cancelled) {
+            error = ERROR_CANCELLED;
+            tx.SetWinHttpError(static_cast<uint32_t>(error));
+            tx.Finish("cancelled");
+            return false;
+        }
+        if (GetTickCount64() >= deadline) {
+            error = ERROR_TIMEOUT;
+            tx.SetWinHttpError(static_cast<uint32_t>(error));
+            tx.Finish("timeout");
+            return false;
+        }
         DWORD read = 0;
         if (!WinHttpReadData(request.value, buffer.data(), static_cast<DWORD>(buffer.size()), &read)) {
             error = GetLastError();
+            tx.SetWinHttpError(static_cast<uint32_t>(error));
+            tx.Finish(cancelled || error == ERROR_WINHTTP_OPERATION_CANCELLED ||
+                error == ERROR_CANCELLED ? "cancelled" : "network_error");
             return false;
         }
-        if (!read) return true;
+        if (!read) {
+            tx.Finish("ok");
+            return true;
+        }
         if (read > maximum_bytes - received) {
             category = UpdateError::ResponseTooLarge;
             error = ERROR_FILE_TOO_LARGE;
+            tx.SetWinHttpError(static_cast<uint32_t>(error));
+            tx.Finish("limit_exceeded");
             return false;
         }
         if (!consume(buffer.data(), read)) {
             category = UpdateError::LocalIo;
             error = GetLastError();
             if (!error) error = ERROR_WRITE_FAULT;
+            tx.SetWinHttpError(static_cast<uint32_t>(error));
+            tx.Finish("local_io");
             return false;
         }
         received += read;

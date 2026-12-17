@@ -1,6 +1,6 @@
 #include "picker_archive_session.h"
 #include "../../extensions/7zip/worker_client.h"
-#include <shlobj.h>
+#include "../common/portable_data_root.h"
 #include <algorithm>
 #include <atomic>
 #include <filesystem>
@@ -132,11 +132,8 @@ void CALLBACK CleanupWork(PTP_CALLBACK_INSTANCE instance, void* context) {
 }
 DWORD MakeStaging(std::wstring root, std::wstring& created) {
     if (root.empty()) {
-        PWSTR local = nullptr;
-        const auto hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &local);
-        if (FAILED(hr)) return ERROR_PATH_NOT_FOUND;
-        root = std::wstring(local) + L"\\Pulse\\PickerExtracted";
-        CoTaskMemFree(local);
+        root = pulse::data::Subpath(L"PickerExtracted");
+        if (root.empty()) return ERROR_PATH_NOT_FOUND;
     }
     const disk::path base(root);
     if (!base.is_absolute()) return ERROR_INVALID_NAME;

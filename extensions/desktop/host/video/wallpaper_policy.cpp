@@ -11,6 +11,7 @@
 
 #include "host/video/wallpaper_policy.h"
 #include "ipc/desktop_ipc.h"
+#include "../../../../src/common/portable_data_root.h"
 
 #include <algorithm>
 #include <cmath>
@@ -332,11 +333,7 @@ std::wstring DefaultWallpaperCacheDir() {
     if (env_len > 0 && env_len < ARRAYSIZE(override_dir)) {
         return std::wstring(override_dir, env_len);
     }
-    wchar_t local_app[MAX_PATH]{};
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, local_app))) {
-        return (fs::path(local_app) / L"Pulse" / L"wallpaper-cache").wstring();
-    }
-    return L"wallpaper-cache";
+    return pulse::data::Subpath(L"wallpaper-cache");
 }
 
 WallpaperCacheManager::WallpaperCacheManager(std::wstring cache_dir, uint64_t budget_bytes)

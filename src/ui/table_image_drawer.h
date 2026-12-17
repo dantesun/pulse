@@ -1,6 +1,7 @@
 #pragma once
 #include "table_view.h"
 #include "../common/worksheet_drawings.h"
+#include "../common/portable_data_root.h"
 #include "thumbnail_cache.h"
 #include "../ipc/preview_protocol.h"
 #include <algorithm>
@@ -13,10 +14,10 @@ namespace pulse::ui {
 // Never ask the UI to open a path from workbook XML or stat a file while painting.
 inline bool SheetImagePath(std::wstring_view path) {
     static const auto root = []() -> std::wstring {
-        wchar_t temp[MAX_PATH + 1]{};
-        const auto n = GetTempPathW(MAX_PATH + 1, temp);
-        if (!n || n > MAX_PATH || n < 3 || temp[1] != L':') return {};
-        return std::wstring(temp, n) + L"Pulse\\QuickLook\\";
+        std::wstring dir = pulse::data::Subpath(L"QuickLook");
+        if (dir.empty()) return {};
+        dir.push_back(L'\\');
+        return dir;
     }();
     if (root.empty() || path.size() <= root.size() + 17 ||
         _wcsnicmp(root.c_str(), path.data(), root.size()) != 0) return false;

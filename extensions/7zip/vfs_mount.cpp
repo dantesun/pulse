@@ -13,6 +13,7 @@
 #include <string>
 #include <system_error>
 #include <unordered_map>
+#include "../../src/common/portable_data_root.h"
 #include "engine.h"
 
 namespace fs = std::filesystem;
@@ -214,10 +215,9 @@ bool WritableArchivePath(const std::wstring& archive_path) {
 }
 
 fs::path BackupFolder() {
-    wchar_t buffer[MAX_PATH + 1]{};
-    const DWORD n = GetTempPathW(MAX_PATH + 1, buffer);
-    fs::path base = n > 0 && n <= MAX_PATH ? fs::path(buffer) : fs::temp_directory_path();
-    return base / L"Pulse" / L"archive_backups";
+    const std::wstring temp = pulse::data::Subpath(L"Temp");
+    if (temp.empty() || !pulse::data::EnsureDirectory(temp)) return {};
+    return fs::path(temp) / L"archive_backups";
 }
 
 PulseStatus MapEngineStatus(engine::Status status) noexcept {

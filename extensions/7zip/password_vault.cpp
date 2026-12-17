@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <dpapi.h>
 #include <shlobj.h>
+#include "../../src/common/portable_data_root.h"
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -41,10 +42,7 @@ struct ClearBytes {
 struct Entry { std::string_view name, password; };
 
 std::wstring DefaultDirectory() {
-    PWSTR path = nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &path))) return {};
-    std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> release(path, CoTaskMemFree);
-    return std::wstring(path) + L"\\Pulse\\7zip";
+    return pulse::data::Subpath(L"7zip");
 }
 
 bool Read(const std::wstring& path, Bytes& sealed) {

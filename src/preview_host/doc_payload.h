@@ -101,7 +101,7 @@ private:
     std::vector<Run> runs_;
 };
 
-// Pictures from inside documents, written once under %TEMP%\Pulse\QuickLook
+// Pictures from inside documents, written once under <PulseData>\QuickLook
 // (content-hashed names; files older than a day are pruned) so the reader can
 // draw them through the thumbnail cache like any local picture.
 class PreviewImageCache {

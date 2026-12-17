@@ -153,7 +153,7 @@ bool IsAppDrawerNoise(std::wstring_view name, std::wstring_view target = {}) noe
 // Canonicalizes an app_id (trims whitespace, normalizes slashes, folds ASCII/Unicode to lowercase).
 std::wstring NormalizeAppId(std::wstring_view raw_id);
 
-// Derives "%LOCALAPPDATA%\\Pulse\\desktop_app_drawer.json" in the same directory as layout_state_path.
+// Derives "<data root>\\desktop_app_drawer.json" in the same directory as layout_state_path.
 std::wstring DefaultAppDrawerStateFilePath(std::wstring_view layout_state_path);
 
 // Built-in category table & helpers.

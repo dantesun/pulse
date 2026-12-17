@@ -1,6 +1,7 @@
 #include "ai_pack.h"
 #include "pack_installer.h"
 #include "../common/preview_packs.h"
+#include "../common/portable_data_root.h"
 #include "../common/current_user_security.h"
 #include "../ipc/ai_tool_protocol.h"
 #include <mutex>
@@ -136,10 +137,9 @@ std::wstring AiToolPipeName() {
     DWORD session = 0;
     if (!ProcessIdToSessionId(GetCurrentProcessId(), &session)) return {};
     const std::wstring sid = CurrentUserSidString();
-    wchar_t local[MAX_PATH]{};
-    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
-    if (sid.empty() || n == 0 || n >= MAX_PATH) return {};
-    return ipc::ai::ToolPipeName(session, sid, std::wstring_view(local, n));
+    const std::wstring local = pulse::data::Root();
+    if (sid.empty() || local.empty()) return {};
+    return ipc::ai::ToolPipeName(session, sid, std::wstring_view(local));
 }
 
 bool IsAiHostPipeClient(HANDLE pipe) {

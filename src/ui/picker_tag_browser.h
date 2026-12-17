@@ -5,7 +5,7 @@
 #include "folder_picker_view.h"
 #include "../app/entry_group.h"
 #include "../app/app_model.h"
-#include <shlobj.h>
+#include "../common/portable_data_root.h"
 #include <atomic>
 #include <chrono>
 #include <future>
@@ -35,11 +35,7 @@ public:
                     return app::PlacesCatalog::ReadOnlyTags(fixture, fallback.get());
                 }
 #endif
-                wchar_t local[MAX_PATH]{};
-                const bool found = SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA,
-                    nullptr, SHGFP_TYPE_CURRENT, local));
-                return app::PlacesCatalog::ReadOnlyTags(found ? std::wstring(local) + L"\\Pulse" : L"",
-                                                        fallback.get());
+                return app::PlacesCatalog::ReadOnlyTags(pulse::data::Root(), fallback.get());
             });
         } catch (...) { }
     }

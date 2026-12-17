@@ -75,6 +75,7 @@
 #include "host/window_restore.h"
 #include "../../../src/common/localization.h"
 #include "../../../src/common/config_json.h"
+#include "../../../src/common/portable_data_root.h"
 #include "../../../src/ops/shortcut_launch.h"
 #include "host/model/drag_damage.h"
 #include "host/model/app_drawer_catalog.h"
@@ -6572,9 +6573,8 @@ private:
     }
 
     void SeedTagsFromLocalPulseFiles() {
-        wchar_t local_app[MAX_PATH]{};
-        if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, local_app))) return;
-        const std::filesystem::path tags_file = std::filesystem::path(local_app) / L"Pulse" / L"tags.json";
+        const std::filesystem::path tags_file = pulse::data::Subpath(L"tags.json");
+        if (tags_file.empty()) return;
         const std::string raw = LoadTextFile(tags_file.wstring());
         if (raw.empty()) return;
         std::vector<overlays::ColorTagOption> parsed;
@@ -6645,20 +6645,23 @@ private:
     }
 
     std::wstring IsolatedTempDir() const {
-        wchar_t tmp[MAX_PATH * 2]{};
-        const DWORD len = GetTempPathW(ARRAYSIZE(tmp), tmp);
-        if (len == 0 || len >= ARRAYSIZE(tmp)) return L".";
-        return std::wstring(tmp, len);
+        const std::wstring dir = pulse::data::Subpath(L"Temp");
+        if (dir.empty() || !pulse::data::EnsureDirectory(dir)) return {};
+        return dir + L"\\";
     }
 
     std::wstring LayoutStatePath() const {
         if (instance_id_.empty()) return mount::DefaultLayoutStateFilePath();
-        return IsolatedTempDir() + L"pulse_desktop_layout_" + instance_id_ + L".json";
+        const std::wstring dir = IsolatedTempDir();
+        if (dir.empty()) return {};
+        return dir + L"pulse_desktop_layout_" + instance_id_ + L".json";
     }
 
     std::wstring SnapshotFilePath() const {
         if (instance_id_.empty()) return mount::DefaultSnapshotFilePath();
-        return IsolatedTempDir() + L"pulse_desktop_snapshot_" + instance_id_ + L".json";
+        const std::wstring dir = IsolatedTempDir();
+        if (dir.empty()) return {};
+        return dir + L"pulse_desktop_snapshot_" + instance_id_ + L".json";
     }
 
     std::wstring TakeoverRegKey() const {

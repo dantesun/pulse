@@ -3,6 +3,7 @@
 #include "ui_compositor.h"
 #include "../common/windows_compat.h"
 #include "../common/localization.h"
+#include "../common/portable_data_root.h"
 #include "lumatext_renderer.h"
 #include "typography.h"
 #include "FluentTokens.h"
@@ -14,7 +15,6 @@
 #include <dxgi1_3.h>
 #include <prsht.h>
 #include <shellscalingapi.h>
-#include <shlobj.h>
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
@@ -117,13 +117,10 @@ bool Compositor::CheckGraphics(HRESULT hr, const wchar_t* stage) {
     wchar_t message[256]{};
     swprintf_s(message, L"%s failed (HRESULT 0x%08X)", stage, static_cast<unsigned>(hr));
     initialization_error_ = message;
-    PWSTR local = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) {
-        const std::wstring directory = std::wstring(local) + L"\\Pulse";
-        CoTaskMemFree(local);
-        CreateDirectoryW(directory.c_str(), nullptr);
+    const std::wstring root = pulse::data::Root();
+    if (!root.empty() && pulse::data::EnsureDirectory(root)) {
         FILE* log = nullptr;
-        if (_wfopen_s(&log, (directory + L"\\pulse_graphics.log").c_str(), L"a, ccs=UTF-8") == 0) {
+        if (_wfopen_s(&log, pulse::data::Subpath(L"pulse_graphics.log").c_str(), L"a, ccs=UTF-8") == 0) {
             fwprintf(log, L"%s\n", message);
             fclose(log);
         }

@@ -2,6 +2,7 @@
 #include "app_drawer_catalog.h"
 
 #include "../../../../src/common/json_value.h"
+#include "../../../../src/common/portable_data_root.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -1745,17 +1746,8 @@ std::wstring DefaultAppDrawerStateFilePath(std::wstring_view layout_state_path) 
         return L"desktop_app_drawer.json";
     }
 
-    PWSTR local_app_data = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local_app_data)) &&
-        local_app_data != nullptr) {
-        std::filesystem::path p(local_app_data);
-        CoTaskMemFree(local_app_data);
-        return (p / L"Pulse" / L"desktop_app_drawer.json").wstring();
-    }
-    if (local_app_data != nullptr) {
-        CoTaskMemFree(local_app_data);
-    }
-    return L"desktop_app_drawer.json";
+    const std::wstring path = pulse::data::Subpath(L"desktop_app_drawer.json");
+    return path;
 }
 
 // ---------------------------------------------------------------------------

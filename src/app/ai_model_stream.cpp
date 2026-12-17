@@ -238,9 +238,13 @@ void Run(std::shared_ptr<ModelStream::Shared> sh, ModelEndpoint endpoint, std::s
         Push(*sh, Failure(0, ERROR_INVALID_PARAMETER, "bad_url", "The service address is not a valid URL."));
         return;
     }
+    pulse::netdiag::NetworkTransaction tx("app", "ai_stream", std::wstring_view(url.host), L"POST");
     Handle session(OpenPulseWinHttpSession(L"Pulse"));
     if (!session.value) {
-        Push(*sh, Failure(0, GetLastError(), "network", {}));
+        const DWORD error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("network_error");
+        Push(*sh, Failure(0, error, "network", {}));
         return;
     }
     // Thinking can go quiet for a while between chunks; the service sends
@@ -256,7 +260,10 @@ void Run(std::shared_ptr<ModelStream::Shared> sh, ModelEndpoint endpoint, std::s
     }
     Handle connection(WinHttpConnect(session.value, url.host.c_str(), url.port, 0));
     if (!connection.value) {
-        Push(*sh, Failure(0, GetLastError(), "network", {}));
+        const DWORD error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("network_error");
+        Push(*sh, Failure(0, error, "network", {}));
         return;
     }
     if (endpoint.anthropic) {
@@ -266,13 +273,18 @@ void Run(std::shared_ptr<ModelStream::Shared> sh, ModelEndpoint endpoint, std::s
     HINTERNET request = WinHttpOpenRequest(connection.value, L"POST", path.c_str(), nullptr, WINHTTP_NO_REFERER,
                                            WINHTTP_DEFAULT_ACCEPT_TYPES, url.secure ? WINHTTP_FLAG_SECURE : 0);
     if (!request) {
-        Push(*sh, Failure(0, GetLastError(), "network", {}));
+        const DWORD error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish("network_error");
+        Push(*sh, Failure(0, error, "network", {}));
         return;
     }
     {
         std::lock_guard<std::mutex> lock(sh->mu);
         if (sh->cancelled.load()) {
             WinHttpCloseHandle(request);
+            tx.SetWinHttpError(static_cast<uint32_t>(ERROR_CANCELLED));
+            tx.Finish("cancelled");
             return;
         }
         sh->request = request;
@@ -299,12 +311,18 @@ void Run(std::shared_ptr<ModelStream::Shared> sh, ModelEndpoint endpoint, std::s
     SecureZeroMemory(headers.data(), headers.size() * sizeof(wchar_t));
     if (!sent || !WinHttpReceiveResponse(request, nullptr)) {
         const DWORD error = GetLastError();
-        if (!sh->cancelled.load()) Push(*sh, Failure(0, error, "network", {}));
+        const bool was_cancelled = sh->cancelled.load();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish(was_cancelled || error == ERROR_WINHTTP_OPERATION_CANCELLED ||
+            error == ERROR_CANCELLED ? "cancelled" : "network_error");
+        if (!was_cancelled) Push(*sh, Failure(0, error, "network", {}));
         return;
     }
+    tx.SetRedirected(pulse::netdiag::RequestWasRedirected(request, std::wstring_view(url.host)));
     DWORD status = 0, size = sizeof(status);
     WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                         &status, &size, WINHTTP_NO_HEADER_INDEX);
+    tx.SetStatus(static_cast<uint32_t>(status));
 
     std::string pending;   // bytes after the last complete line
     std::string error_body;
@@ -316,7 +334,11 @@ void Run(std::shared_ptr<ModelStream::Shared> sh, ModelEndpoint endpoint, std::s
         DWORD read = 0;
         if (!WinHttpReadData(request, buffer.data(), static_cast<DWORD>(buffer.size()), &read)) {
             const DWORD error = GetLastError();
-            if (!sh->cancelled.load()) Push(*sh, Failure(0, error, "network", {}));
+            const bool was_cancelled = sh->cancelled.load();
+            tx.SetWinHttpError(static_cast<uint32_t>(error));
+            tx.Finish(was_cancelled || error == ERROR_WINHTTP_OPERATION_CANCELLED ||
+                error == ERROR_CANCELLED ? "cancelled" : "network_error");
+            if (!was_cancelled) Push(*sh, Failure(0, error, "network", {}));
             return;
         }
         if (read == 0) break;
@@ -351,25 +373,36 @@ void Run(std::shared_ptr<ModelStream::Shared> sh, ModelEndpoint endpoint, std::s
         pending.erase(0, start);
         if (finished || sh->cancelled.load()) break;
     }
-    if (sh->cancelled.load()) return;
+    if (sh->cancelled.load()) {
+        tx.SetWinHttpError(static_cast<uint32_t>(ERROR_CANCELLED));
+        tx.Finish("cancelled");
+        return;
+    }
     if (status != 200) {
         std::string type, message;
         ReadError(error_body, type, message);
+        tx.Finish("http_error");
         Push(*sh, Failure(static_cast<int>(status), 0, std::move(type), std::move(message)));
         return;
     }
     if (endpoint.anthropic) {
         if (!finished && anth.finish_reason.empty()) {
+            tx.SetWinHttpError(static_cast<uint32_t>(ERROR_HANDLE_EOF));
+            tx.Finish("network_error");
             Push(*sh, Failure(0, ERROR_HANDLE_EOF, "incomplete", "The answer ended early."));
             return;
         }
+        tx.Finish("ok");
         Push(*sh, anth.BuildFinished());
         return;
     }
     if (!finished && acc.finish.empty()) {
+        tx.SetWinHttpError(static_cast<uint32_t>(ERROR_HANDLE_EOF));
+        tx.Finish("network_error");
         Push(*sh, Failure(0, ERROR_HANDLE_EOF, "incomplete", "The answer ended early."));
         return;
     }
+    tx.Finish("ok");
     Push(*sh, acc.Finished());
 }
 
@@ -421,9 +454,12 @@ ModelProbe ProbeModelService(ModelEndpoint endpoint) {
         probe.error_type = "bad_url";
         return probe;
     }
+    pulse::netdiag::NetworkTransaction tx("app", "ai_model", std::wstring_view(url.host), L"GET");
     Handle session(OpenPulseWinHttpSession(L"Pulse"));
     if (!session.value) {
         probe.win32_error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(probe.win32_error));
+        tx.Finish("network_error");
         return probe;
     }
     WinHttpSetTimeouts(session.value, 8000, 10000, 10000, 15000);
@@ -435,6 +471,8 @@ ModelProbe ProbeModelService(ModelEndpoint endpoint) {
                                     : nullptr);
     if (!request.value) {
         probe.win32_error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(probe.win32_error));
+        tx.Finish("network_error");
         return probe;
     }
     std::wstring headers = L"Accept: application/json\r\nAuthorization: Bearer " + endpoint.key + L"\r\n";
@@ -448,18 +486,34 @@ ModelProbe ProbeModelService(ModelEndpoint endpoint) {
     SecureZeroMemory(headers.data(), headers.size() * sizeof(wchar_t));
     if (!sent || !WinHttpReceiveResponse(request.value, nullptr)) {
         probe.win32_error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(probe.win32_error));
+        tx.Finish(probe.win32_error == ERROR_WINHTTP_OPERATION_CANCELLED ||
+            probe.win32_error == ERROR_CANCELLED ? "cancelled" : "network_error");
         return probe;
     }
+    tx.SetRedirected(pulse::netdiag::RequestWasRedirected(
+        request.value, std::wstring_view(url.host)));
     DWORD status = 0, size = sizeof(status);
     WinHttpQueryHeaders(request.value, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                         WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
+    tx.SetStatus(static_cast<uint32_t>(status));
     std::string body;
     std::vector<char> buffer(8192);
+    DWORD read_error = 0;
+    bool limit_hit = false;
     for (;;) {
         DWORD read = 0;
-        if (!WinHttpReadData(request.value, buffer.data(), static_cast<DWORD>(buffer.size()), &read) || read == 0) break;
+        if (!WinHttpReadData(request.value, buffer.data(), static_cast<DWORD>(buffer.size()), &read)) {
+            read_error = GetLastError();
+            break;
+        }
+        if (read == 0) break;
         // OpenRouter's list (descriptions, prices …) runs to megabytes.
-        if (body.size() < 16 * 1024 * 1024) body.append(buffer.data(), read);
+        if (body.size() < 16 * 1024 * 1024) {
+            body.append(buffer.data(), read);
+        } else {
+            limit_hit = true;
+        }
     }
     probe.http_status = static_cast<int>(status);
     probe.ms = static_cast<uint32_t>(GetTickCount64() - started);
@@ -482,6 +536,10 @@ ModelProbe ProbeModelService(ModelEndpoint endpoint) {
     } else {
         ReadError(body, probe.error_type, probe.error_message);
     }
+    if (read_error) tx.SetWinHttpError(static_cast<uint32_t>(read_error));
+    tx.Finish(read_error ? "network_error" :
+        (status == 200 ? (limit_hit ? "limit_exceeded" : "ok") :
+            (status ? "http_error" : "network_error")));
     return probe;
 }
 

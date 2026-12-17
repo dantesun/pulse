@@ -233,11 +233,9 @@ bool RequiresNativeDialogHost() noexcept {
         if (!size || size >= image.size()) return true;
         image.resize(size);
         if (exclusions::RequiresNativeDialogs(image) || exclusions::IsBuiltInSecuritySoftware(image)) return true;
-        std::wstring local(32768, L'\0');
-        const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local.data(), static_cast<DWORD>(local.size()));
-        if (!n || n >= local.size()) return true;
-        local.resize(n);
-        return exclusions::ExcludedInProfile(local, image);
+        const std::wstring list_path = exclusions::ListPath();
+        if (list_path.empty()) return true;
+        return exclusions::ExcludedByFile(list_path, image);
     } catch (...) {
         return true;
     }

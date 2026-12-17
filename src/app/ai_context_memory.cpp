@@ -1,6 +1,7 @@
 // ai_context_memory.cpp - Context compaction and local habit memory store.
 #include "ai_context_memory.h"
 
+#include "../common/portable_data_root.h"
 #include "../common/utf8_file.h"
 
 #include <windows.h>
@@ -94,18 +95,7 @@ std::string MessagePlainExcerpt(const json::Value& msg, size_t max_chars) {
 }
 
 std::wstring DefaultAiDir() {
-    wchar_t buf[32768]{};
-    DWORD n = GetEnvironmentVariableW(L"PULSE_TEST_DATA_DIR", buf, static_cast<DWORD>(std::size(buf)));
-    if (n > 0 && n < std::size(buf)) {
-        std::wstring d(buf, n);
-        while (!d.empty() && d.back() == L'\\') d.pop_back();
-        return d + L"\\ai";
-    }
-    n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, static_cast<DWORD>(std::size(buf)));
-    if (n == 0 || n >= std::size(buf)) return {};
-    std::wstring d(buf, n);
-    while (!d.empty() && d.back() == L'\\') d.pop_back();
-    return d + L"\\Pulse\\ai";
+    return pulse::data::Subpath(L"ai");
 }
 
 void EnsureDir(const std::wstring& dir) {

@@ -12,7 +12,7 @@ namespace pulse::app {
 
 // The user's temp folder, long form (GetTempPath may answer in 8.3 names).
 std::wstring TempDirectory();
-// %TEMP%\PulseDrop: one "<pid>-<n>-<tick>" folder per staged drop.
+// <PulseData>\Temp\PulseDrop: one "<pid>-<n>-<tick>" folder per staged drop.
 std::wstring DropStageRoot();
 
 // True for entries inside `temp_dir` but outside `stage_root`.

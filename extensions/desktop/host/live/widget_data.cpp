@@ -8,6 +8,7 @@
 #include <ws2ipdef.h>
 #include <windows.h>
 #include <winhttp.h>
+#include "../../../../src/common/network_diagnostics.h"
 #include <dxgi1_4.h>
 #include <iphlpapi.h>
 #include <netioapi.h>
@@ -69,32 +70,78 @@ struct Handle {
 };
 
 bool HttpsGet(const wchar_t* host, const std::wstring& path, std::string& body) {
-    Handle session(WinHttpOpen(L"PulseDesktop/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                               WINHTTP_NO_PROXY_BYPASS, 0));
-    if (!session.h) return false;
+    const std::wstring_view host_view(host ? host : L"");
+    pulse::netdiag::ApplyConfiguredHttpProxy();
+    pulse::netdiag::NetworkTransaction tx("desktop", "widget", host_view, L"GET");
+    Handle session(pulse::netdiag::OpenConfiguredPulseWinHttpSession(L"PulseDesktop/1.0"));
+    if (!session.h) {
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
+        return false;
+    }
     WinHttpSetTimeouts(session.h, 5000, 5000, 8000, 8000);
     Handle conn(WinHttpConnect(session.h, host, INTERNET_DEFAULT_HTTPS_PORT, 0));
-    if (!conn.h) return false;
+    if (!conn.h) {
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
+        return false;
+    }
     Handle req(WinHttpOpenRequest(conn.h, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
                                   WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE));
-    if (!req.h) return false;
-    if (!WinHttpSendRequest(req.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
-        !WinHttpReceiveResponse(req.h, nullptr))
+    if (!req.h) {
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
         return false;
+    }
+    if (!WinHttpSendRequest(req.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+        !WinHttpReceiveResponse(req.h, nullptr)) {
+        const DWORD error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish(error == ERROR_WINHTTP_OPERATION_CANCELLED || error == ERROR_CANCELLED
+            ? "cancelled" : "network_error");
+        return false;
+    }
+    tx.SetRedirected(pulse::netdiag::RequestWasRedirected(req.h, host_view));
     DWORD status = 0, len = sizeof(status);
     WinHttpQueryHeaders(req.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                         &status, &len, WINHTTP_NO_HEADER_INDEX);
-    if (status != 200) return false;
+    tx.SetStatus(static_cast<uint32_t>(status));
+    if (status != 200) {
+        tx.Finish(status ? "http_error" : "network_error");
+        return false;
+    }
     body.clear();
+    DWORD loop_error = 0;
     for (;;) {
         DWORD avail = 0;
-        if (!WinHttpQueryDataAvailable(req.h, &avail) || avail == 0) break;
-        if (body.size() + avail > (1u << 20)) return false;  // a forecast is a few kilobytes
+        if (!WinHttpQueryDataAvailable(req.h, &avail)) {
+            loop_error = GetLastError();
+            break;
+        }
+        if (avail == 0) break;
+        if (body.size() + avail > (1u << 20)) {  // a forecast is a few kilobytes
+            tx.SetWinHttpError(static_cast<uint32_t>(ERROR_FILE_TOO_LARGE));
+            tx.Finish("limit_exceeded");
+            return false;
+        }
         const size_t at = body.size();
         body.resize(at + avail);
         DWORD read = 0;
-        if (!WinHttpReadData(req.h, body.data() + at, avail, &read)) return false;
+        if (!WinHttpReadData(req.h, body.data() + at, avail, &read)) {
+            const DWORD error = GetLastError();
+            tx.SetWinHttpError(static_cast<uint32_t>(error));
+            tx.Finish(error == ERROR_WINHTTP_OPERATION_CANCELLED || error == ERROR_CANCELLED
+                ? "cancelled" : "network_error");
+            return false;
+        }
         body.resize(at + read);
+    }
+    if (loop_error) {
+        tx.SetWinHttpError(static_cast<uint32_t>(loop_error));
+        tx.Finish(loop_error == ERROR_WINHTTP_OPERATION_CANCELLED || loop_error == ERROR_CANCELLED
+            ? "cancelled" : "network_error");
+    } else {
+        tx.Finish(body.empty() ? "network_error" : "ok");
     }
     return !body.empty();
 }

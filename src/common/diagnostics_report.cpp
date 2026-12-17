@@ -220,6 +220,105 @@ std::string Drives() {
     }
     return out + ']';
 }
+constexpr size_t kMaxNetworkLineBytes = 2048;
+constexpr size_t kMaxNetworkLines = 20000;
+constexpr size_t kMaxNetworkOutputBytes = 4 * 1024 * 1024;
+
+bool NetworkToken(std::wstring_view value, size_t limit) {
+    if (value.empty() || value.size() > limit) return false;
+    return std::all_of(value.begin(), value.end(), [](wchar_t c) {
+        return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+            (c >= L'0' && c <= L'9') || c == L'_' || c == L'.' || c == L'-';
+    });
+}
+
+bool NetworkHost(std::wstring_view value) {
+    if (value.size() > 255) return false;
+    if (value.empty()) return true;
+    if (value.front() == L'[') {
+        if (value.size() < 3 || value.back() != L']') return false;
+        return std::all_of(value.begin() + 1, value.end() - 1, [](wchar_t c) {
+            return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+                (c >= L'0' && c <= L'9') || c == L':' || c == L'.' || c == L'-';
+        });
+    }
+    return std::all_of(value.begin(), value.end(), [](wchar_t c) {
+        return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+            (c >= L'0' && c <= L'9') || c == L'_' || c == L'.' || c == L'-';
+    });
+}
+
+bool NetworkProxyHost(std::wstring_view value) {
+    if (value.empty()) return true;
+    if (value.size() > 261) return false;
+    std::wstring_view port;
+    if (value.front() == L'[') {
+        const size_t close = value.find(L']');
+        if (close == std::wstring_view::npos || close < 2 ||
+            close + 2 > value.size() || value[close + 1] != L':') return false;
+        port = value.substr(close + 2);
+        for (size_t i = 1; i < close; ++i) {
+            const wchar_t c = value[i];
+            if (!((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+                  (c >= L'0' && c <= L'9') || c == L':' || c == L'.' ||
+                  c == L'-' || c == L'_')) return false;
+        }
+    } else {
+        const size_t colon = value.rfind(L':');
+        if (colon == std::wstring_view::npos || colon == 0 ||
+            value.find(L':') != colon) return false;
+        port = value.substr(colon + 1);
+        for (size_t i = 0; i < colon; ++i) {
+            const wchar_t c = value[i];
+            if (!((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+                  (c >= L'0' && c <= L'9') || c == L'.' || c == L'_' || c == L'-' ||
+                  c == L'[' || c == L']')) return false;
+        }
+    }
+    if (port.empty() || port.size() > 5) return false;
+    uint32_t number = 0;
+    for (const wchar_t c : port) {
+        if (c < L'0' || c > L'9') return false;
+        number = number * 10 + static_cast<uint32_t>(c - L'0');
+    }
+    return number > 0 && number <= 65535;
+}
+
+bool NetworkUtc(std::wstring_view value) {
+    static constexpr std::wstring_view pattern = L"dddd-dd-ddTdd:dd:dd.dddZ";
+    if (value.size() != pattern.size()) return false;
+    for (size_t i = 0; i < pattern.size(); ++i) {
+        if (pattern[i] == L'd') {
+            if (value[i] < L'0' || value[i] > L'9') return false;
+        } else if (value[i] != pattern[i]) return false;
+    }
+    return true;
+}
+
+bool NetworkAllowed(std::wstring_view value, std::initializer_list<std::wstring_view> allowed) {
+    return std::find(allowed.begin(), allowed.end(), value) != allowed.end();
+}
+
+bool NetworkUnsigned(std::wstring_view value, uint64_t limit, uint64_t& out) {
+    if (value.empty() || value.size() > 20) return false;
+    if (value.size() > 1 && value.front() == L'0') return false;
+    uint64_t result = 0;
+    for (const wchar_t c : value) {
+        if (c < L'0' || c > L'9') return false;
+        const uint64_t digit = static_cast<uint64_t>(c - L'0');
+        if (result > (limit - digit) / 10) return false;
+        result = result * 10 + digit;
+    }
+    out = result;
+    return true;
+}
+
+bool NetworkString(const std::wstring& raw, std::wstring& out) {
+    if (raw.size() < 2 || raw.front() != L'"' || raw.back() != L'"') return false;
+    size_t pos = 1;
+    out = json::UnescapeString(raw, pos);
+    return pos == raw.size();
+}
 }
 
 std::string SanitizeRuntime(std::string_view text, uint64_t& rejected) {
@@ -266,6 +365,98 @@ std::string SanitizeRuntime(std::string_view text, uint64_t& rejected) {
         }
         record += ",\"data\":" + fields + "}\n";
         out += record;
+    }
+    return out;
+}
+
+std::string SanitizeNetwork(std::string_view text, uint64_t& rejected) {
+    std::string out;
+    size_t emitted = 0;
+    size_t p = 0;
+    while (p < text.size()) {
+        const size_t end = text.find('\n', p);
+        const size_t stop = end == std::string_view::npos ? text.size() : end;
+        std::string_view line = text.substr(p, stop - p);
+        p = end == std::string_view::npos ? text.size() : end + 1;
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+        if (line.empty()) continue;
+        if (line.size() > kMaxNetworkLineBytes) { ++rejected; continue; }
+        const auto wide = Wide(line);
+        size_t begin = 0, finish = wide.size();
+        while (begin < finish && (wide[begin] == L' ' || wide[begin] == L'\t')) ++begin;
+        while (finish > begin && (wide[finish - 1] == L' ' || wide[finish - 1] == L'\t')) --finish;
+        if (begin == finish) { ++rejected; continue; }
+        const std::wstring object = wide.substr(begin, finish - begin);
+        if (!json::ConfigSyntax(object, false).Object()) { ++rejected; continue; }
+        enum Field { Utc, Component, Operation, Host, Method, Status, Duration, Outcome,
+                     WinHttpError, Redirected, ProxyMode, ProxyHost, FieldCount };
+        std::array<bool, FieldCount> seen{};
+        std::array<std::wstring, FieldCount> raw;
+        const auto field_index = [](const std::wstring& key) -> int {
+            if (key == L"utc") return Utc;
+            if (key == L"component") return Component;
+            if (key == L"operation") return Operation;
+            if (key == L"host") return Host;
+            if (key == L"method") return Method;
+            if (key == L"status") return Status;
+            if (key == L"duration_ms") return Duration;
+            if (key == L"outcome") return Outcome;
+            if (key == L"winhttp_error") return WinHttpError;
+            if (key == L"redirected") return Redirected;
+            if (key == L"proxy_mode") return ProxyMode;
+            if (key == L"proxy_host") return ProxyHost;
+            return -1;
+        };
+        bool valid = true;
+        if (!json::ForEachMember(object, [&](const std::wstring& key, const std::wstring& value) {
+                if (!valid) return;
+                const int index = field_index(key);
+                if (index < 0 || seen[static_cast<size_t>(index)]) { valid = false; return; }
+                seen[static_cast<size_t>(index)] = true;
+                raw[static_cast<size_t>(index)] = value;
+            })) {
+            valid = false;
+        }
+        for (const bool present : seen) if (!present) valid = false;
+        if (!valid) { ++rejected; continue; }
+
+        std::wstring utc, component, operation, host, method, outcome, proxy_mode, proxy_host;
+        uint64_t status = 0, duration = 0, winhttp_error = 0;
+        bool redirected = false;
+        if (!NetworkString(raw[Utc], utc) || !NetworkUtc(utc)) valid = false;
+        if (!NetworkString(raw[Component], component) || !NetworkToken(component, 48)) valid = false;
+        if (!NetworkString(raw[Operation], operation) ||
+            !NetworkAllowed(operation, {L"update", L"pack", L"store", L"ai_model", L"ai_stream",
+                L"web_search", L"voice", L"mcp", L"desktop_ai", L"widget", L"generic"})) valid = false;
+        if (!NetworkString(raw[Host], host) || !NetworkHost(host)) valid = false;
+        if (!NetworkString(raw[Method], method) ||
+            !NetworkAllowed(method, {L"GET", L"POST", L"PUT", L"PATCH", L"DELETE", L"HEAD", L"OPTIONS", L"OTHER"})) valid = false;
+        if (!NetworkUnsigned(raw[Status], 0xFFFFFFFFull, status)) valid = false;
+        if (!NetworkUnsigned(raw[Duration], ~uint64_t{0}, duration)) valid = false;
+        if (!NetworkString(raw[Outcome], outcome) ||
+            !NetworkAllowed(outcome, {L"ok", L"http_error", L"network_error", L"cancelled", L"limit_exceeded",
+                L"reset", L"timeout", L"local_io", L"aborted", L"unknown"})) valid = false;
+        if (!NetworkUnsigned(raw[WinHttpError], 0xFFFFFFFFull, winhttp_error)) valid = false;
+        if (raw[Redirected] == L"true") redirected = true;
+        else if (raw[Redirected] != L"false") valid = false;
+        if (!NetworkString(raw[ProxyMode], proxy_mode) ||
+            !NetworkAllowed(proxy_mode, {L"custom", L"system", L"direct", L"unknown"})) valid = false;
+        if (!NetworkString(raw[ProxyHost], proxy_host) || !NetworkProxyHost(proxy_host)) valid = false;
+        if (!valid) { ++rejected; continue; }
+
+        std::string record = "{\"utc\":\"" + Narrow(utc) + "\",\"component\":\"" + Narrow(component) +
+            "\",\"operation\":\"" + Narrow(operation) + "\",\"host\":\"" + Narrow(host) +
+            "\",\"method\":\"" + Narrow(method) + "\",\"status\":" + std::to_string(status) +
+            ",\"duration_ms\":" + std::to_string(duration) + ",\"outcome\":\"" + Narrow(outcome) +
+            "\",\"winhttp_error\":" + std::to_string(winhttp_error) +
+            ",\"redirected\":" + (redirected ? "true" : "false") +
+            ",\"proxy_mode\":\"" + Narrow(proxy_mode) + "\",\"proxy_host\":\"" + Narrow(proxy_host) + "\"}\n";
+        if (emitted >= kMaxNetworkLines || out.size() + record.size() > kMaxNetworkOutputBytes) {
+            ++rejected;
+            break;
+        }
+        out += record;
+        ++emitted;
     }
     return out;
 }

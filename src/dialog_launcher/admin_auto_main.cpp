@@ -1,8 +1,8 @@
 #include "admin_auto_attach.h"
 #include "user_auto_attach.h"
 #include "../common/runtime_log.h"
+#include "../common/portable_data_root.h"
 #include "../shell_bridge/dialog_application_identity.h"
-#include <shlobj.h>
 #include <shellapi.h>
 #include <cstring>
 #include <filesystem>
@@ -77,10 +77,8 @@ int RunMain(int argc, wchar_t** argv) {
     if (options.probe_only && !options.duration_ms) options.duration_ms = 3000;
     std::wstring data = custom_data_dir;
     if (data.empty()) {
-        PWSTR local = nullptr;
-        if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) return 2;
-        data = std::wstring(local) + L"\\Pulse";
-        CoTaskMemFree(local);
+        data = pulse::data::Root();
+        if (data.empty()) return 2;
     }
     runtime_log::Initialize(data, user_adaptive ? "dialog_user_auto" : "dialog_admin_auto");
     stop_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);

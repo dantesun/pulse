@@ -234,44 +234,86 @@ bool HttpJsonRpc(const std::string& url_utf8, const json::Value& req, uint32_t t
         err = "Invalid MCP HTTP URL.";
         return false;
     }
+    pulse::netdiag::NetworkTransaction tx("app", "mcp",
+        std::wstring_view(host, parts.dwHostNameLength), L"POST");
     WinHttpHandle ses(OpenPulseWinHttpSession(L"Pulse-MCP"));
-    if (!ses.h) { err = "WinHttpOpen failed."; return false; }
+    if (!ses.h) {
+        err = "WinHttpOpen failed.";
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
+        return false;
+    }
     const int t = static_cast<int>(std::clamp<uint32_t>(timeout_ms, 2000, 60000));
     WinHttpSetTimeouts(ses.h, t, t, t, t);
     WinHttpHandle conn(WinHttpConnect(ses.h, host, parts.nPort, 0));
-    if (!conn.h) { err = "WinHttpConnect failed."; return false; }
+    if (!conn.h) {
+        err = "WinHttpConnect failed.";
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
+        return false;
+    }
     const std::wstring req_path = parts.dwUrlPathLength ? std::wstring(path, parts.dwUrlPathLength) : L"/";
     WinHttpHandle rq(WinHttpOpenRequest(conn.h, L"POST", req_path.c_str(), nullptr, WINHTTP_NO_REFERER,
                                         WINHTTP_DEFAULT_ACCEPT_TYPES,
                                         parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0));
-    if (!rq.h) { err = "WinHttpOpenRequest failed."; return false; }
+    if (!rq.h) {
+        err = "WinHttpOpenRequest failed.";
+        tx.SetWinHttpError(static_cast<uint32_t>(GetLastError()));
+        tx.Finish("network_error");
+        return false;
+    }
 
     std::string body = json::Serialize(req);
     const wchar_t* hdrs = L"Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\n";
     if (!WinHttpSendRequest(rq.h, hdrs, static_cast<DWORD>(wcslen(hdrs)), body.data(), static_cast<DWORD>(body.size()),
                             static_cast<DWORD>(body.size()), 0) ||
         !WinHttpReceiveResponse(rq.h, nullptr)) {
-        err = "MCP HTTP request failed (Win32 " + std::to_string(GetLastError()) + ").";
+        const DWORD error = GetLastError();
+        err = "MCP HTTP request failed (Win32 " + std::to_string(error) + ").";
+        tx.SetWinHttpError(static_cast<uint32_t>(error));
+        tx.Finish(error == ERROR_WINHTTP_OPERATION_CANCELLED || error == ERROR_CANCELLED
+            ? "cancelled" : "network_error");
         return false;
     }
+    tx.SetRedirected(pulse::netdiag::RequestWasRedirected(
+        rq.h, std::wstring_view(host, parts.dwHostNameLength)));
     DWORD status = 0, sz = sizeof(status);
     WinHttpQueryHeaders(rq.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                         &status, &sz, WINHTTP_NO_HEADER_INDEX);
+    tx.SetStatus(static_cast<uint32_t>(status));
     std::string resp;
     char buf[8192];
+    DWORD read_error = 0;
+    bool limit_hit = false;
     for (;;) {
-        if (cancelled.load()) { err = "Cancelled."; return false; }
+        if (cancelled.load()) {
+            err = "Cancelled.";
+            tx.SetWinHttpError(static_cast<uint32_t>(ERROR_CANCELLED));
+            tx.Finish("cancelled");
+            return false;
+        }
         DWORD got = 0;
-        if (!WinHttpReadData(rq.h, buf, sizeof(buf), &got) || got == 0) break;
-        if (resp.size() + got > 4 * 1024 * 1024) break;
+        if (!WinHttpReadData(rq.h, buf, sizeof(buf), &got)) {
+            read_error = GetLastError();
+            break;
+        }
+        if (got == 0) break;
+        if (resp.size() + got > 4 * 1024 * 1024) {
+            limit_hit = true;
+            break;
+        }
         resp.append(buf, got);
     }
     if (status < 200 || status >= 300) {
         err = "MCP HTTP returned status " + std::to_string(status);
+        tx.Finish(status ? "http_error" : "network_error");
         return false;
     }
     // Accept plain JSON or single-event SSE (`data: {...}`).
-    if (json::Parse(resp, out) && out.is_object()) return true;
+    if (json::Parse(resp, out) && out.is_object()) {
+        tx.Finish("ok");
+        return true;
+    }
     size_t pos = 0;
     while (pos < resp.size()) {
         const size_t nl = resp.find('\n', pos);
@@ -281,12 +323,17 @@ bool HttpJsonRpc(const std::string& url_utf8, const json::Value& req, uint32_t t
         if (line.rfind("data:", 0) == 0) {
             line.remove_prefix(5);
             while (!line.empty() && line.front() == ' ') line.remove_prefix(1);
-            if (json::Parse(line, out) && out.is_object()) return true;
+            if (json::Parse(line, out) && out.is_object()) {
+                tx.Finish("ok");
+                return true;
+            }
         }
         if (nl == std::string::npos) break;
         pos = nl + 1;
     }
     err = "MCP HTTP response was not valid JSON-RPC.";
+    if (read_error) tx.SetWinHttpError(static_cast<uint32_t>(read_error));
+    tx.Finish(limit_hit ? "limit_exceeded" : "network_error");
     return false;
 }
 

@@ -1,6 +1,7 @@
 #include "picker_open_missing.h"
 #include "picker_dynamic_text.h"
 #include "../common/runtime_log.h"
+#include "../common/portable_data_root.h"
 #include <shlobj.h>
 #include <mutex>
 #include "../common/picker_user_storage.h"
@@ -39,11 +40,8 @@ thread_local DWORD remote_parent_pid = 0;
 void EnsureRuntimeLog() {
     static std::once_flag once;
     std::call_once(once, [] {
-        PWSTR root = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &root))) {
-            pulse::diagnostics::runtime::Initialize(std::wstring(root) + L"\\Pulse", "picker_ui");
-            CoTaskMemFree(root);
-        }
+        const std::wstring root = pulse::data::Root();
+        if (!root.empty()) pulse::diagnostics::runtime::Initialize(root, "picker_ui");
     });
 }
 void LogOwnerContext(const pulse::PickerOwnerGuard& guard, HWND owner, bool closed = false) noexcept {

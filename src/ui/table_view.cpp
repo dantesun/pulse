@@ -6,6 +6,7 @@
 #include "../common/localization.h"
 #include "../common/worksheet_drawings.h"
 #include "../ipc/preview_protocol.h"
+#include "../common/portable_data_root.h"
 #include <algorithm>
 #include <cmath>
 
@@ -301,8 +302,11 @@ void TableView::ReadFormat(Sheet& sheet, std::wstring_view line, size_t base) {
         if (item.kind == L"pic") {
             const auto& path = item.value;
             const auto slash = path.rfind(L'\\');
+            const std::wstring quicklook = pulse::data::Subpath(L"QuickLook");
             if (path.size() < 20 || path[1] != L':' || path[2] != L'\\' || !item.size ||
-                path.find(L"\\Pulse\\QuickLook\\") == path.npos || path.find(L"..") != path.npos ||
+                quicklook.empty() || path.size() <= quicklook.size() ||
+                _wcsnicmp(path.c_str(), quicklook.c_str(), quicklook.size()) != 0 ||
+                path[quicklook.size()] != L'\\' || path.find(L"..") != path.npos ||
                 slash == path.npos || !preview::IsSheetImageName(std::wstring_view(path).substr(slash + 1))) return;
         }
         sheet.drawings.push_back(std::move(item));

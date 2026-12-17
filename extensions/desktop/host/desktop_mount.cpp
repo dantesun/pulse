@@ -3,6 +3,7 @@
 #include "host/desktop_mount.h"
 #include "ipc/desktop_ipc.h"
 #include "../../../src/common/os_version.h"
+#include "../../../src/common/portable_data_root.h"
 
 #include <ole2.h>
 #include <dwmapi.h>
@@ -252,16 +253,9 @@ std::vector<std::string_view> SplitJsonObjectArray(std::string_view json, std::s
 }
 
 std::wstring PulseAppDataDirectory() {
-    std::wstring dir = ResolveKnownFolder(FOLDERID_LocalAppData);
-    if (dir.empty()) {
-        wchar_t temp[MAX_PATH]{};
-        GetTempPathW(ARRAYSIZE(temp), temp);
-        dir = temp;
-    }
-    fs::path p = fs::path(dir) / L"Pulse";
-    std::error_code ec;
-    fs::create_directories(p, ec);
-    return p.wstring();
+    const std::wstring root = pulse::data::Root();
+    if (root.empty() || !pulse::data::EnsureDirectory(root)) return {};
+    return root;
 }
 
 void ResolveShortcutTargetNoUi(IShellLinkW* link, IPersistFile* persist, const std::wstring& lnk_path,
@@ -296,8 +290,10 @@ void MountLog(const char* fmt, ...) noexcept {
     const unsigned long pid = static_cast<unsigned long>(GetCurrentProcessId());
     std::fprintf(stderr, "pid=%lu %s\n", pid, line);
     std::fflush(stderr);
+    const std::wstring dir = PulseAppDataDirectory();
+    if (dir.empty()) return;
     std::error_code ec;
-    const fs::path path = fs::path(PulseAppDataDirectory()) / L"pulse_desktop_host.log";
+    const fs::path path = fs::path(dir) / L"pulse_desktop_host.log";
     if (fs::file_size(path, ec) > 256 * 1024) fs::remove(path, ec);
     FILE* f = nullptr;
     if (_wfopen_s(&f, path.c_str(), L"ab") == 0 && f) {
@@ -431,11 +427,15 @@ std::vector<model::MonitorWorkArea> QueryMonitorWorkAreas() {
 }
 
 std::wstring DefaultSnapshotFilePath() {
-    return (fs::path(PulseAppDataDirectory()) / L"desktop_icon_snapshot.json").wstring();
+    const std::wstring dir = PulseAppDataDirectory();
+    if (dir.empty()) return {};
+    return (fs::path(dir) / L"desktop_icon_snapshot.json").wstring();
 }
 
 std::wstring DefaultLayoutStateFilePath() {
-    return (fs::path(PulseAppDataDirectory()) / L"desktop_layout_state.json").wstring();
+    const std::wstring dir = PulseAppDataDirectory();
+    if (dir.empty()) return {};
+    return (fs::path(dir) / L"desktop_layout_state.json").wstring();
 }
 
 bool CaptureNativeIconSnapshot(NativeIconSnapshot& out_snapshot, HRESULT* out_hr) {

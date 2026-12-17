@@ -1,8 +1,8 @@
 #pragma once
 #include "picker_places_snapshot.h"
+#include "portable_data_root.h"
 #include "json_utils.h"
 #include "utf8_file.h"
-#include <shlobj.h>
 
 namespace pulse::picker_places {
 namespace detail {
@@ -63,9 +63,8 @@ inline Snapshot ParseSaved(const std::wstring& text) {
 inline Snapshot ReadSaved(const std::wstring& file = {}) {
     std::wstring path = file;
     if (path.empty()) {
-        wchar_t local[MAX_PATH]{};
-        if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, local))) return {};
-        path = std::wstring(local) + L"\\Pulse\\places.json";
+        path = pulse::data::Subpath(L"places.json");
+        if (path.empty()) return {};
     }
     std::wstring text;
     return ReadUtf8File(path, text) ? ParseSaved(text) : Snapshot{};

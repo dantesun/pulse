@@ -7,12 +7,12 @@
 #include "../common/dialog_bridge_paths.h"
 #include "../common/dialog_bridge_state.h"
 #include "../common/dialog_com_hklm.h"
+#include "../common/portable_data_root.h"
 #include "../common/runtime_log.h"
 #include "../shell_bridge/dialog_core_abi.h"
 
 #include <windows.h>
 #include <sddl.h>
-#include <shlobj.h>
 #include <array>
 #include <atomic>
 #include <cstdio>
@@ -59,11 +59,7 @@ std::wstring AsciiToWide(const char* text) {
 }
 
 std::wstring DefaultLogRoot() {
-    wchar_t buf[MAX_PATH]{};
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_APPDATA, nullptr, SHGFP_TYPE_CURRENT, buf)) && buf[0]) {
-        return std::wstring(buf) + L"\\Pulse";
-    }
-    return L"C:\\ProgramData\\Pulse";
+    return pulse::data::Root();
 }
 
 uint64_t ProcessAgeMs(uint64_t creation_time) noexcept {

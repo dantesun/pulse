@@ -26,6 +26,7 @@
 #include "../common/shell_id.h"
 #include "../common/recycle_index.h"
 #include "../common/crash_reporter.h"
+#include "../common/portable_data_root.h"
 #include <windows.h>
 #include <ocidl.h>
 #include <shellapi.h>
@@ -92,21 +93,17 @@ struct HostState {
 } g;
 
 // Crash-only diagnostics (plan §11: crashes are a normal design case).
-// Log under %LOCALAPPDATA%\Pulse: an installed copy lives in Program Files,
-// where the exe directory is not writable for a non-admin user.
+// Log under the portable Pulse data root beside the executable; an installed
+// copy lives in Program Files, where the exe directory is not writable for a
+// non-admin user, but the portable data root is shared with pulse.exe.
 // The path is resolved once; past 1 MiB the log moves to .log.1 (one
 // generation kept, like pulse-index-timing.jsonl).
 constexpr LONGLONG kHostLogMaxBytes = 1024 * 1024;
 const std::wstring& HostLogPath() {
     static const std::wstring path = [] {
-        wchar_t dir[32768]{};
-        const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", dir, ARRAYSIZE(dir));
-        if ((!n || n >= ARRAYSIZE(dir)) &&
-            FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, dir)))
-            return std::wstring();
-        std::wstring p = std::wstring(dir) + L"\\Pulse";
-        CreateDirectoryW(p.c_str(), nullptr);
-        return p + L"\\pulse_shell_host.log";
+        const std::wstring root = pulse::data::Root();
+        if (root.empty() || !pulse::data::EnsureDirectory(root)) return std::wstring();
+        return pulse::data::Subpath(L"pulse_shell_host.log");
     }();
     return path;
 }

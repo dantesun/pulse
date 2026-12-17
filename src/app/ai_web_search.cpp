@@ -387,13 +387,19 @@ HttpResult DoHttpRequest(const ParsedUrl& url, const wchar_t* method, const std:
                          const std::string* post_body, DWORD connect_ms, DWORD receive_ms, bool allow_redirects,
                          size_t max_bytes, const std::atomic<bool>& cancelled) {
     HttpResult res;
+    pulse::netdiag::NetworkTransaction tx("app", "web_search", std::wstring_view(url.whost),
+        std::wstring_view(method ? method : L""));
     if (cancelled.load()) {
         res.win32_error = ERROR_CANCELLED;
+        tx.SetWinHttpError(static_cast<uint32_t>(res.win32_error));
+        tx.Finish("cancelled");
         return res;
     }
     WinHttpHandle session(OpenPulseWinHttpSession(kUserAgent));
     if (!session.value) {
         res.win32_error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(res.win32_error));
+        tx.Finish("network_error");
         return res;
     }
     WinHttpSetTimeouts(session.value, static_cast<int>(connect_ms), static_cast<int>(connect_ms), 10000,
@@ -413,12 +419,16 @@ HttpResult DoHttpRequest(const ParsedUrl& url, const wchar_t* method, const std:
     WinHttpHandle conn(WinHttpConnect(session.value, url.whost.c_str(), url.port, 0));
     if (!conn.value) {
         res.win32_error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(res.win32_error));
+        tx.Finish("network_error");
         return res;
     }
     WinHttpHandle req(WinHttpOpenRequest(conn.value, method, url.path_and_query.c_str(), nullptr, WINHTTP_NO_REFERER,
                                          WINHTTP_DEFAULT_ACCEPT_TYPES, url.secure ? WINHTTP_FLAG_SECURE : 0));
     if (!req.value) {
         res.win32_error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(res.win32_error));
+        tx.Finish("network_error");
         return res;
     }
     if (!allow_redirects) {
@@ -433,32 +443,51 @@ HttpResult DoHttpRequest(const ParsedUrl& url, const wchar_t* method, const std:
                                          const_cast<void*>(payload), payload_len, payload_len, 0);
     if (!sent || cancelled.load() || !WinHttpReceiveResponse(req.value, nullptr)) {
         res.win32_error = cancelled.load() ? ERROR_CANCELLED : GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(res.win32_error));
+        tx.Finish(res.win32_error == ERROR_CANCELLED ||
+            res.win32_error == ERROR_WINHTTP_OPERATION_CANCELLED ? "cancelled" : "network_error");
         return res;
     }
+    tx.SetRedirected(pulse::netdiag::RequestWasRedirected(
+        req.value, std::wstring_view(url.whost)));
     DWORD status = 0, st_size = sizeof(status);
     WinHttpQueryHeaders(req.value, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                         &status, &st_size, WINHTTP_NO_HEADER_INDEX);
     res.status = static_cast<int>(status);
+    tx.SetStatus(static_cast<uint32_t>(status));
     res.content_type = QueryHeaderUtf8(req.value, WINHTTP_QUERY_CONTENT_TYPE);
-    if (res.status >= 300 && res.status < 400) res.location = QueryHeaderUtf8(req.value, WINHTTP_QUERY_LOCATION);
+    if (res.status >= 300 && res.status < 400) {
+        res.location = QueryHeaderUtf8(req.value, WINHTTP_QUERY_LOCATION);
+        if (!res.location.empty()) tx.SetRedirected(true);
+    }
 
     std::vector<char> buf(16 * 1024);
+    bool limit_hit = false;
     for (;;) {
         if (cancelled.load()) {
             res.win32_error = ERROR_CANCELLED;
+            tx.SetWinHttpError(static_cast<uint32_t>(res.win32_error));
+            tx.Finish("cancelled");
             return res;
         }
         DWORD read = 0;
         if (!WinHttpReadData(req.value, buf.data(), static_cast<DWORD>(buf.size()), &read)) {
             res.win32_error = GetLastError();
+            tx.SetWinHttpError(static_cast<uint32_t>(res.win32_error));
+            tx.Finish(res.win32_error == ERROR_CANCELLED ||
+                res.win32_error == ERROR_WINHTTP_OPERATION_CANCELLED ? "cancelled" : "network_error");
             return res;
         }
         if (read == 0) break;
         const size_t room = max_bytes > res.body.size() ? max_bytes - res.body.size() : 0;
         if (room > 0) res.body.append(buf.data(), (std::min)(static_cast<size_t>(read), room));
-        if (res.body.size() >= max_bytes) break;
+        if (res.body.size() >= max_bytes) {
+            limit_hit = true;
+            break;
+        }
     }
     res.ok = true;
+    tx.Finish(limit_hit ? "limit_exceeded" : "ok");
     return res;
 }
 

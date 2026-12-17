@@ -4,6 +4,7 @@
 #include "content_directory_listing.h"
 #include "content_remote.h"
 #include "content_scope.h"
+#include "../common/portable_data_root.h"
 #include "document_reader.h"
 #include "text_task_reader.h"
 #include "index_feed.h"
@@ -137,8 +138,11 @@ struct JobQueue {
             return false;
         }
         if (file == INVALID_HANDLE_VALUE) {
-            wchar_t folder[MAX_PATH]{}, path[MAX_PATH]{};
-            if (!GetTempPathW(MAX_PATH, folder) || !GetTempFileNameW(folder, L"pct", 0, path))
+            const std::wstring folder = pulse::data::Subpath(L"Temp");
+            if (folder.empty() || !pulse::data::EnsureDirectory(folder))
+                return false;
+            wchar_t path[MAX_PATH]{};
+            if (!GetTempFileNameW(folder.c_str(), L"pct", 0, path))
                 return false;
             file = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                                FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);

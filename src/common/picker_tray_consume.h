@@ -1,5 +1,6 @@
 #pragma once
 #include "picker_places_snapshot.h"
+#include "portable_data_root.h"
 #include <shlobj.h>
 #include <unordered_set>
 
@@ -11,20 +12,7 @@ inline constexpr size_t kMaxStageTrayItems = 256;
 
 // Pure path resolution matching app::DefaultShelfSnippetsDir() without disk I/O.
 inline std::wstring DefaultPickerShelfDirPath() {
-    wchar_t fixture[MAX_PATH]{};
-    const auto len = GetEnvironmentVariableW(L"PULSE_TEST_DATA_DIR", fixture, ARRAYSIZE(fixture));
-    if (len > 0 && len < ARRAYSIZE(fixture)) {
-        std::wstring dir(fixture, len);
-        while (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) dir.pop_back();
-        return dir + L"\\shelf";
-    }
-    PWSTR local = nullptr;
-    std::wstring dir;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &local)) && local) {
-        dir = std::wstring(local) + L"\\Pulse\\shelf";
-        CoTaskMemFree(local);
-    }
-    return dir;
+    return pulse::data::Subpath(L"shelf");
 }
 struct TrayConsumeItem {
     uint64_t item_id = 0, batch_id = 0;

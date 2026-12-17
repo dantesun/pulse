@@ -2,6 +2,8 @@
 #include "about_info.h"
 
 #include "../common/localization.h"
+#include "../common/network_diagnostics.h"
+#include "../common/portable_data_root.h"
 #include "pulse_release_notes.h"
 #include "pulse_version.h"
 
@@ -213,6 +215,21 @@ std::vector<AboutRow> BuildAboutRows(bool index_service, bool index_installed, f
     rows.emplace_back(l10n::Get(I::AboutBuildId), PULSE_BUILD_ID);
     rows.emplace_back(l10n::Get(I::AboutOs), WindowsText());
     rows.emplace_back(l10n::Get(I::AboutLocation), InstallDirectory());
+    rows.emplace_back(l10n::Get(I::AboutDataDir), pulse::data::Root());
+    {
+        const pulse::netdiag::ProxyInfo proxy = pulse::netdiag::CurrentHttpProxyInfo();
+        std::wstring value;
+        const char* mode = proxy.mode.c_str();
+        if (strcmp(mode, "custom") == 0) value = l10n::Get(I::ProxyModeCustom);
+        else if (strcmp(mode, "system") == 0) value = l10n::Get(I::ProxyModeSystem);
+        else if (strcmp(mode, "direct") == 0) value = l10n::Get(I::ProxyModeDirect);
+        else value = l10n::Get(I::ProxyModeUnknown);
+        if (!proxy.host.empty()) {
+            const std::wstring host(proxy.host.begin(), proxy.host.end());
+            value += L" \u00B7 " + host;
+        }
+        rows.emplace_back(l10n::Get(I::AboutNetworkProxy), std::move(value));
+    }
     rows.emplace_back(l10n::Get(I::AboutIndex),
                       l10n::Get(index_service ? I::AboutIndexService
                                 : index_installed ? I::AboutIndexWaiting : I::AboutIndexUser));

@@ -7394,6 +7394,18 @@ BEGIN
     IDS_SHORTCUT_NEXT_TAB "下一个标签页"
     IDS_SETTINGS_PRIVACY_MODE "隐私模式"
     IDS_SETTINGS_PRIVACY_MODE_DESC "隐私模式：不记录打开的文件、访问的文件夹、搜索、选择位置、跳转、最近标签和网络访问历史；已有记录保留至手动清除。开启时不将文件操作结果写入 Windows 推荐项目。"
+    IDS_LEGACY_IMPORT_BUTTON "导入旧数据"
+    IDS_LEGACY_IMPORT_CONFIRM_TITLE "导入旧版数据"
+    IDS_LEGACY_IMPORT_CONFIRM_MESSAGE "将把 {source} 的全部内容复制到 {target}。旧目录不会删除，导入完成后 Pulse 会重启。"
+    IDS_LEGACY_IMPORT_SUCCESS "已导入旧数据，Pulse 将重启。"
+    IDS_LEGACY_IMPORT_FAILED "无法导入旧数据：复制过程出错，或目标目录不可写。"
+    IDS_LEGACY_IMPORT_NOT_AVAILABLE "未找到旧数据目录，或 PulseData 目标目录已有其他内容。"
+    IDS_ABOUT_DATA_DIR "数据目录"
+    IDS_ABOUT_NETWORK_PROXY "网络代理"
+    IDS_PROXY_MODE_CUSTOM "自定义代理"
+    IDS_PROXY_MODE_SYSTEM "系统代理"
+    IDS_PROXY_MODE_DIRECT "直连"
+    IDS_PROXY_MODE_UNKNOWN "未知"
 END
 
 LANGUAGE 0x09, 0x01
@@ -14787,6 +14799,18 @@ BEGIN
     IDS_SHORTCUT_NEXT_TAB "Next Tab"
     IDS_SETTINGS_PRIVACY_MODE "Privacy mode"
     IDS_SETTINGS_PRIVACY_MODE_DESC "Privacy mode: stops recording opened files, visited folders, searches, chosen locations, jumps, recent tags, and network visits. Existing history stays until cleared manually. When enabled, file dialog results are not added to Windows recommended items."
+    IDS_LEGACY_IMPORT_BUTTON "Import old data"
+    IDS_LEGACY_IMPORT_CONFIRM_TITLE "Import old Pulse data"
+    IDS_LEGACY_IMPORT_CONFIRM_MESSAGE "Copies everything from {source} into {target}. The old folder is kept, and Pulse restarts after the import."
+    IDS_LEGACY_IMPORT_SUCCESS "Legacy data has been imported. Pulse will restart."
+    IDS_LEGACY_IMPORT_FAILED "Could not import legacy data: copying failed or the target folder is not writable."
+    IDS_LEGACY_IMPORT_NOT_AVAILABLE "The legacy data folder was not found, or PulseData already contains other data."
+    IDS_ABOUT_DATA_DIR "Data folder"
+    IDS_ABOUT_NETWORK_PROXY "Network proxy"
+    IDS_PROXY_MODE_CUSTOM "Custom proxy"
+    IDS_PROXY_MODE_SYSTEM "System proxy"
+    IDS_PROXY_MODE_DIRECT "Direct"
+    IDS_PROXY_MODE_UNKNOWN "Unknown"
 END
 
 // Traditional Chinese (Taiwan), generated from the Simplified entries above.

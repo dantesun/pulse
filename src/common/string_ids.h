@@ -7414,5 +7414,17 @@
 #define IDS_SHORTCUT_NEXT_TAB                                                            8895
 #define IDS_SETTINGS_PRIVACY_MODE                                                        8896
 #define IDS_SETTINGS_PRIVACY_MODE_DESC                                                   8897
+#define IDS_LEGACY_IMPORT_BUTTON                                                         8898
+#define IDS_LEGACY_IMPORT_CONFIRM_TITLE                                                  8899
+#define IDS_LEGACY_IMPORT_CONFIRM_MESSAGE                                                8900
+#define IDS_LEGACY_IMPORT_SUCCESS                                                        8901
+#define IDS_LEGACY_IMPORT_FAILED                                                         8902
+#define IDS_LEGACY_IMPORT_NOT_AVAILABLE                                                  8903
+#define IDS_ABOUT_DATA_DIR                                                               8904
+#define IDS_ABOUT_NETWORK_PROXY                                                          8905
+#define IDS_PROXY_MODE_CUSTOM                                                            8906
+#define IDS_PROXY_MODE_SYSTEM                                                            8907
+#define IDS_PROXY_MODE_DIRECT                                                            8908
+#define IDS_PROXY_MODE_UNKNOWN                                                           8909
 
 #endif  // PULSE_STRING_IDS_H

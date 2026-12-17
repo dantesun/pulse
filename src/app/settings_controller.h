@@ -73,6 +73,8 @@ enum class SettingsTaskKind : uint8_t {
     // enabled: restart once staged).
     SettingsExport,
     SettingsImport,
+    // 导入旧版 %LOCALAPPDATA%\Pulse 到便携 PulseData（path = target, key = source）.
+    LegacyImport,
 };
 
 constexpr bool IsSettingsTransferTask(SettingsTaskKind kind) noexcept {
@@ -124,6 +126,8 @@ public:
         std::function<bool(std::wstring&, bool&, bool&)> prepare_diagnostics_export;
         std::function<bool(const std::wstring&, bool, bool, std::wstring&)>
             export_diagnostics;
+        // Asks the user to confirm copying legacy data (source, target).
+        std::function<bool(const std::wstring&, const std::wstring&)> confirm_legacy_import;
         // 备份与迁移: 0 export, 1 import, 2 restore / restart (UI thread), and
         // the worker side of SettingsExport / SettingsImport.
         std::function<void(int)> settings_transfer;

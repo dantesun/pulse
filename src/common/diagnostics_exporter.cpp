@@ -180,7 +180,8 @@ void RecordError(ExportState& state, std::wstring name, DWORD error, bool option
 enum class CopyResult { Copied, Empty, TooLarge, Failed };
 
 CopyResult CopyArtifact(const std::wstring& source, const std::wstring& destination,
-                  std::wstring name, ExportState& state, bool optional = false, bool sanitize = false) {
+                  std::wstring name, ExportState& state, bool optional = false, bool sanitize = false,
+                  bool network = false) {
     FileRecord record{std::move(name)};
     HANDLE input = CreateFileW(source.c_str(), GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
@@ -229,7 +230,8 @@ CopyResult CopyArtifact(const std::wstring& source, const std::wstring& destinat
         if (!wrote || written != read) record.error = wrote ? ERROR_WRITE_FAULT : GetLastError();
     }
     if (sanitize && !record.error) {
-        const auto safe = SanitizeRuntime(runtime_text, record.rejected_lines);
+        const auto safe = network ? SanitizeNetwork(runtime_text, record.rejected_lines)
+                                  : SanitizeRuntime(runtime_text, record.rejected_lines);
         DWORD written = 0;
         if (safe.size() > kMaxFileBytes || safe.size() > kMaxTotalBytes - state.bytes) record.error = ERROR_FILE_TOO_LARGE;
         else if (!WriteFile(output, safe.data(), static_cast<DWORD>(safe.size()), &written, nullptr) || written != safe.size())
@@ -385,6 +387,46 @@ void CopySelected(const ExportOptions& options, ExportState& state, DirectoryLoc
     }
 }
 
+void CopyNetworkLogs(const ExportOptions& options, ExportState& state, DirectoryLocks& locks) {
+    const std::wstring source = JoinPath(options.source_root, L"logs");
+    const DWORD attributes = GetFileAttributesW(source.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES) {
+        const DWORD error = GetLastError();
+        if (!IsMissing(error)) RecordError(state, L"logs/network.jsonl", error);
+        return;
+    }
+    if (!(attributes & FILE_ATTRIBUTE_DIRECTORY) || (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        RecordError(state, L"logs/network.jsonl", ERROR_ACCESS_DENIED);
+        return;
+    }
+    const DWORD source_lock = locks.Lock(source);
+    if (source_lock) {
+        RecordError(state, L"logs/network.jsonl", source_lock);
+        return;
+    }
+    const std::wstring destination = JoinPath(options.destination, L"logs");
+    if (!CreateDirectoryW(destination.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
+        RecordError(state, L"logs/network.jsonl", GetLastError());
+        return;
+    }
+    const DWORD destination_lock = locks.Lock(destination);
+    if (destination_lock) {
+        RecordError(state, L"logs/network.jsonl", destination_lock);
+        return;
+    }
+    for (const wchar_t* file_name : {L"network.jsonl", L"network.jsonl.1"}) {
+        const std::wstring source_file = JoinPath(source, file_name);
+        const DWORD file_attributes = GetFileAttributesW(source_file.c_str());
+        if (file_attributes == INVALID_FILE_ATTRIBUTES) {
+            const DWORD error = GetLastError();
+            if (!IsMissing(error)) RecordError(state, std::wstring(L"logs/") + file_name, error);
+            continue;
+        }
+        CopyArtifact(source_file, JoinPath(destination, file_name),
+            std::wstring(L"logs/") + file_name, state, false, true, true);
+    }
+}
+
 std::string JsonString(std::wstring_view value) {
     std::string text = "\"";
     for (wchar_t ch : value) {
@@ -481,6 +523,7 @@ bool Export(const ExportOptions& options, std::wstring* error) {
             std::wstring(name), state, true);
     }
     CopySelected(options, state, locks);
+    CopyNetworkLogs(options, state, locks);
     if (!WriteManifest(options, state)) {
         SetError(error, l10n::Pick(L"无法写入诊断清单。", L"Could not write the diagnostics manifest."));
         return false;

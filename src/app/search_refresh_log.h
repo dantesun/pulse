@@ -1,5 +1,6 @@
 #pragma once
 #include "app_navigation.h"
+#include "../common/portable_data_root.h"
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
@@ -59,10 +60,7 @@ private:
         std::wstring path;
         try {
             auto directory = Environment(dir_env_.c_str());
-            if (directory.empty()) {
-                directory = Environment(L"LOCALAPPDATA");
-                if (!directory.empty()) directory += L"\\Pulse\\logs";
-            }
+            if (directory.empty()) directory = pulse::data::Subpath(L"logs");
             if (!directory.empty()) {
                 std::error_code error;
                 std::filesystem::create_directories(directory, error);

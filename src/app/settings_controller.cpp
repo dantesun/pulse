@@ -13,6 +13,7 @@
 #include "../index/mounted_scope.h"
 #include "../fs/wsl_path.h"
 #include "../common/preview_packs.h"
+#include "../common/portable_data_root.h"
 #include "../common/runtime_log.h"
 #include "../common/app_runtime_paths.h"
 #include "system_ctx_model.h"
@@ -20,6 +21,7 @@
 #include "pack_catalog.h"
 #include "update_transport.h"
 #include "http_proxy.h"
+#include "portable_data_import.h"
 #include "../ui/quick_preview_command.h"
 #include "../ui/settings_page_ids.h"
 #include "../ui/panel_metrics.h"
@@ -80,13 +82,9 @@ std::wstring IntegrationFailureText(const ShellIntegrationFailure& failure) {
 }
 
 std::wstring IntegrationLogPath() {
-    wchar_t base[MAX_PATH]{};
-    const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-    if (!length || length >= MAX_PATH) return {};
-    std::wstring dir = std::wstring(base) + L"\\Pulse";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    dir += L"\\logs";
-    CreateDirectoryW(dir.c_str(), nullptr);
+    const std::wstring dir = pulse::data::Subpath(L"logs");
+    if (dir.empty()) return {};
+    pulse::data::EnsureDirectory(dir);
     return dir + L"\\integration.log";
 }
 
@@ -729,6 +727,10 @@ bool SettingsController::StartUiTask(SettingsTask task) {
         if (IsSettingsTransferTask(value.kind)) return settings_transfer(value, error);
         // Local index settings run Pulse.Index.exe elevated. Report a missing
         // executable here (localized via ServiceText) instead of a shell dialog.
+        if (value.kind == SettingsTaskKind::LegacyImport) {
+            app::PortableImportResult result;
+            return app::ImportLegacyPulseData(value.path, value.key, result, &error);
+        }
         if (!IsNetworkTask(value.kind) && value.kind != SettingsTaskKind::DiagnosticsExport &&
             GetFileAttributesW(index::IndexClient::ExePath().c_str()) == INVALID_FILE_ATTRIBUTES) {
             error = L"找不到 Pulse.Index.exe";
@@ -773,6 +775,7 @@ bool SettingsController::StartUiTask(SettingsTask task) {
                 diagnostics_export(value.path, value.enabled, value.pin, error);
         case SettingsTaskKind::SettingsExport:
         case SettingsTaskKind::SettingsImport:
+        case SettingsTaskKind::LegacyImport:
             return false;  // handled above
         }
         return false;
@@ -792,7 +795,8 @@ SettingsTaskEffect SettingsController::CompleteTask(const SettingsTaskResult& re
         if (result.task.kind == SettingsTaskKind::DiagnosticsExport)
             effect.open_path = result.task.path;
         if (!IsNetworkTask(result.task.kind) &&
-            result.task.kind != SettingsTaskKind::DiagnosticsExport) {
+            result.task.kind != SettingsTaskKind::DiagnosticsExport &&
+            result.task.kind != SettingsTaskKind::LegacyImport) {
             service_installed_ = service_installed;
             effect.refresh_index = true;
         }
@@ -1923,6 +1927,26 @@ void SettingsController::DiagnosticsAction(int action) {
     diagnostics::runtime::Event("diagnostics_action", {{"action", static_cast<uint64_t>(action)}});
     if (action >= 3 && action <= 5) {
         if (ui_.settings_transfer) ui_.settings_transfer(action - 3);
+        return;
+    }
+    if (action == 6) {
+        const std::wstring target = pulse::data::Root();
+        const std::wstring source = app::LegacyPulseDataDirectory();
+        std::wstring validation_error;
+        if (!app::CanImportLegacyPulseData(target, source, &validation_error)) {
+            SetError(validation_error.empty()
+                ? l10n::Get(l10n::StringId::LegacyImportNotAvailable)
+                : validation_error);
+            return;
+        }
+        if (!ui_.confirm_legacy_import || !ui_.confirm_legacy_import(source, target)) return;
+        ClearError();
+        SettingsTask task{SettingsTaskKind::LegacyImport};
+        task.path = target;
+        task.key = source;
+        if (!StartUiTask(std::move(task))) {
+            SetError(l10n::Get(l10n::StringId::LegacyImportFailed));
+        }
         return;
     }
     if (action == 0) {

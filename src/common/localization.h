@@ -7404,6 +7404,18 @@ enum class StringId : UINT {
     ShortcutNextTab = IDS_SHORTCUT_NEXT_TAB,
     SettingsPrivacyMode = IDS_SETTINGS_PRIVACY_MODE,
     SettingsPrivacyModeDesc = IDS_SETTINGS_PRIVACY_MODE_DESC,
+    LegacyImportButton = IDS_LEGACY_IMPORT_BUTTON,
+    LegacyImportConfirmTitle = IDS_LEGACY_IMPORT_CONFIRM_TITLE,
+    LegacyImportConfirmMessage = IDS_LEGACY_IMPORT_CONFIRM_MESSAGE,
+    LegacyImportSuccess = IDS_LEGACY_IMPORT_SUCCESS,
+    LegacyImportFailed = IDS_LEGACY_IMPORT_FAILED,
+    LegacyImportNotAvailable = IDS_LEGACY_IMPORT_NOT_AVAILABLE,
+    AboutDataDir = IDS_ABOUT_DATA_DIR,
+    AboutNetworkProxy = IDS_ABOUT_NETWORK_PROXY,
+    ProxyModeCustom = IDS_PROXY_MODE_CUSTOM,
+    ProxyModeSystem = IDS_PROXY_MODE_SYSTEM,
+    ProxyModeDirect = IDS_PROXY_MODE_DIRECT,
+    ProxyModeUnknown = IDS_PROXY_MODE_UNKNOWN,
 };
 
 bool IsLanguageId(std::wstring_view id) noexcept;

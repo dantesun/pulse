@@ -4,6 +4,7 @@
 #include "host/render/vector_glyphs.h"
 #include "host/render/liquid_dock_bar.h"
 #include "../../../../src/common/localization.h"
+#include "../../../../src/common/portable_data_root.h"
 #include "../../../../src/ui/edit_host.h"
 
 #include <dwmapi.h>
@@ -255,9 +256,10 @@ void OverlayLog(const char* fmt, ...) noexcept {
     va_start(args, fmt);
     std::vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
-    wchar_t dir[MAX_PATH]{};
-    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH)) return;
-    const std::wstring path = std::wstring(dir) + L"\\Pulse\\pulse_desktop_host.log";
+    const std::wstring root = pulse::data::Root();
+    if (root.empty() || !pulse::data::EnsureDirectory(root)) return;
+    const std::wstring path = pulse::data::Subpath(L"pulse_desktop_host.log");
+    if (path.empty()) return;
     FILE* f = nullptr;
     if (_wfopen_s(&f, path.c_str(), L"ab") == 0 && f) {
         SYSTEMTIME st{};

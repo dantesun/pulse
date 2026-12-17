@@ -81,9 +81,13 @@ VoiceAnswer Call(VoiceEndpoint& endpoint, const std::wstring& suffix, const wcha
         answer.error_type = "bad_url";
         return answer;
     }
+    pulse::netdiag::NetworkTransaction tx("app", "voice", std::wstring_view(url.host),
+        std::wstring_view(verb ? verb : L""));
     Handle session(OpenPulseWinHttpSession(L"Pulse"));
     if (!session.value) {
         answer.win32_error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(answer.win32_error));
+        tx.Finish("network_error");
         return answer;
     }
     WinHttpSetTimeouts(session.value, 8000, 10000, 20000, static_cast<int>(receive_ms));
@@ -102,6 +106,8 @@ VoiceAnswer Call(VoiceEndpoint& endpoint, const std::wstring& suffix, const wcha
                                     : nullptr);
     if (!request.value) {
         answer.win32_error = GetLastError();
+        tx.SetWinHttpError(static_cast<uint32_t>(answer.win32_error));
+        tx.Finish("network_error");
         return answer;
     }
     std::wstring headers = L"Accept: application/json\r\n" + extra_headers;
@@ -113,20 +119,40 @@ VoiceAnswer Call(VoiceEndpoint& endpoint, const std::wstring& suffix, const wcha
     if (!sent || !WinHttpReceiveResponse(request.value, nullptr)) {
         answer.win32_error = GetLastError();
         answer.ms = static_cast<uint32_t>(GetTickCount64() - started);
+        tx.SetWinHttpError(static_cast<uint32_t>(answer.win32_error));
+        tx.Finish(answer.win32_error == ERROR_WINHTTP_OPERATION_CANCELLED ||
+            answer.win32_error == ERROR_CANCELLED ? "cancelled" : "network_error");
         return answer;
     }
+    tx.SetRedirected(pulse::netdiag::RequestWasRedirected(
+        request.value, std::wstring_view(url.host)));
     DWORD status = 0, size = sizeof(status);
     WinHttpQueryHeaders(request.value, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                         &status, &size, WINHTTP_NO_HEADER_INDEX);
+    tx.SetStatus(static_cast<uint32_t>(status));
     std::vector<char> buffer(8192);
+    DWORD read_error = 0;
+    bool limit_hit = false;
     for (;;) {
         DWORD read = 0;
-        if (!WinHttpReadData(request.value, buffer.data(), static_cast<DWORD>(buffer.size()), &read) || read == 0) break;
-        if (reply.size() < 512 * 1024) reply.append(buffer.data(), read);
+        if (!WinHttpReadData(request.value, buffer.data(), static_cast<DWORD>(buffer.size()), &read)) {
+            read_error = GetLastError();
+            break;
+        }
+        if (read == 0) break;
+        if (reply.size() < 512 * 1024) {
+            reply.append(buffer.data(), read);
+        } else {
+            limit_hit = true;
+        }
     }
     answer.http_status = static_cast<int>(status);
     answer.ms = static_cast<uint32_t>(GetTickCount64() - started);
     if (status != 200) ReadError(reply, answer.error_type, answer.error_message);
+    if (read_error) tx.SetWinHttpError(static_cast<uint32_t>(read_error));
+    tx.Finish(status == 0 ? "network_error" :
+              (status != 200 ? "http_error" :
+               (read_error ? "network_error" : (limit_hit ? "limit_exceeded" : "ok"))));
     return answer;
 }
 

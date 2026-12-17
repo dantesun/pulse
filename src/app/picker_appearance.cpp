@@ -6,8 +6,8 @@
 #include "picker_tag_catalog.h"
 #include "../ui/folder_picker_dialog.h"
 #include "../common/json_utils.h"
+#include "../common/portable_data_root.h"
 #include "../common/utf8_file.h"
-#include <shlobj.h>
 #include <algorithm>
 #include <vector>
 
@@ -17,7 +17,6 @@ struct Handle {
     HANDLE value = INVALID_HANDLE_VALUE;
     ~Handle() { if (value != INVALID_HANDLE_VALUE) CloseHandle(value); }
 };
-struct CoMemory { PWSTR value = nullptr; ~CoMemory() { CoTaskMemFree(value); } };
 int FontScale(int percent) noexcept { return percent == 90 || percent == 112 || percent == 125 ? percent : 100; }
 int Integer(const std::wstring& json, const std::wstring& key, int fallback) {
     size_t pos = pulse::json::ValuePosition(json, key);
@@ -172,11 +171,9 @@ PickerAppearanceReadResult ReadPickerAppearanceFileReadOnly(const std::wstring& 
 }
 PickerAppearanceReadResult ReadUserPickerAppearanceReadOnly() noexcept {
     try {
-        CoMemory directory;
-        const HRESULT hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &directory.value);
-        if (FAILED(hr)) return Failure(HRESULT_FACILITY(hr) == FACILITY_WIN32 ? HRESULT_CODE(hr) : ERROR_GEN_FAILURE);
-        if (!directory.value || !*directory.value) return Failure(ERROR_PATH_NOT_FOUND);
-        auto result = ReadPickerAppearanceFileReadOnly(std::wstring(directory.value) + L"\\Pulse\\app.json");
+        const std::wstring path = pulse::data::Subpath(L"app.json");
+        if (path.empty()) return Failure(ERROR_PATH_NOT_FOUND);
+        auto result = ReadPickerAppearanceFileReadOnly(path);
         if (result.status != PickerAppearanceReadStatus::Failed) {
             auto order = result.snapshot.list_order ? std::make_shared<PickerListOrderPrefs>(*result.snapshot.list_order)
                                                    : std::make_shared<PickerListOrderPrefs>();

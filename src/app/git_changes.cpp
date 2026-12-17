@@ -1,5 +1,6 @@
 #include "git_changes.h"
 #include "git_terms.h"
+#include "../common/portable_data_root.h"
 
 #include <objbase.h>
 #include <shellapi.h>
@@ -97,15 +98,8 @@ GitOpResult FromRun(const GitRunResult& run) {
 }
 
 std::wstring TempDir() {
-    wchar_t base[MAX_PATH + 1]{};
-    const DWORD n = GetTempPathW(MAX_PATH, base);
-    if (n == 0 || n > MAX_PATH) return {};
-    std::wstring dir = base;
-    if (!dir.empty() && dir.back() != L'\\') dir += L'\\';
-    dir += L"Pulse";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    dir += L"\\git";
-    CreateDirectoryW(dir.c_str(), nullptr);
+    const std::wstring dir = pulse::data::Subpath(L"Temp/git");
+    if (dir.empty() || !pulse::data::EnsureDirectory(dir)) return {};
     return dir;
 }
 

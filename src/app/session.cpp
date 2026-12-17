@@ -7,6 +7,7 @@
 #include "../common/json_utils.h"
 #include "../common/utf8_file.h"
 #include "../common/async_file_writer.h"
+#include "../common/portable_data_root.h"
 #include <commctrl.h>
 #include <prsht.h>
 #include <shlobj.h>
@@ -394,13 +395,9 @@ std::wstring GetPulseDataDir() {
         return test_dir;
     }
 #endif
-    wchar_t path[MAX_PATH] = {};
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, path))) {
-        std::wstring dir = std::wstring(path) + L"\\Pulse";
-        CreateDirectoryW(dir.c_str(), nullptr);
-        return dir;
-    }
-    return L"";
+    const std::wstring dir = pulse::data::Root();
+    if (!dir.empty()) pulse::data::EnsureDirectory(dir);
+    return dir;
 }
 
 std::wstring SessionToJson(const SessionSnapshot& snap) {
