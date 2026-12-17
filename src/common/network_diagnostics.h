@@ -496,8 +496,8 @@ inline std::string FormatNetworkEventLine(const NetworkEvent& event) {
     safe.utc = detail::IsSafeUtc(event.utc) ? event.utc : detail::FormatUtcNow();
     safe.component = SanitizeComponent(event.component);
     safe.operation = NormalizeOperation(event.operation);
-    safe.host = SanitizeHost(detail::WidenBytes(event.host));
-    safe.method = SanitizeMethod(detail::WidenBytes(event.method));
+    safe.host = SanitizeHost(WidenBytes(event.host));
+    safe.method = SanitizeMethod(WidenBytes(event.method));
     safe.status = event.status;
     safe.duration_ms = event.duration_ms;
     safe.outcome = NormalizeOutcome(event.outcome);
