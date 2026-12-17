@@ -101,13 +101,15 @@ jobs:
           @"
           Pulse $version portable (Windows x64)
 
-          Extract this folder and run pulse.exe. Settings and caches stay under
-          %LOCALAPPDATA%\Pulse; no installer or system service is registered.
+          Extract this folder and run pulse.exe. Settings, caches, logs and state
+          stay under the PulseData folder beside pulse.exe; no installer or system
+          service is registered. Keep the folder writable. Existing data can be
+          imported from Settings > About & diagnostics.
 
           Independent HTTP proxy:
           - Set the environment variable PULSE_HTTP_PROXY=http://127.0.0.1:7890
             before starting Pulse (this takes precedence), or
-          - edit %LOCALAPPDATA%\Pulse\packs\packs.json and add
+          - edit PulseData\packs\packs.json and add
             "http_proxy": "http://127.0.0.1:7890" (or "host:port").
           When set, all Pulse WinHTTP requests use that HTTP proxy and do not use
           the Windows system proxy. SOCKS5 is not supported by WinHTTP.
