@@ -8,6 +8,7 @@
 #include "../common/shell_open_entry.h"
 #include "../common/portable_data_root.h"
 #include <windows.h>
+#include <shellapi.h>
 #include <filesystem>
 #include <string>
 #include <vector>
