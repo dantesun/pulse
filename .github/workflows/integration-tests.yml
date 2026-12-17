@@ -147,8 +147,12 @@ jobs:
           $failed = $false
           try {
             Remove-Item Env:PULSE_DATA_ROOT -ErrorAction SilentlyContinue
-            & $exe --install
-            if ($LASTEXITCODE -ne 0) { throw "Portable PulseIndex install failed with $LASTEXITCODE" }
+            $install = Start-Process -FilePath $exe -ArgumentList '--install' -PassThru
+            if (-not $install.WaitForExit(60000)) {
+              $install.Kill()
+              throw 'Portable PulseIndex install timed out'
+            }
+            if ($install.ExitCode -ne 0) { throw "Portable PulseIndex install failed with $($install.ExitCode)" }
             $svc = Get-CimInstance Win32_Service -Filter "Name='PulseIndex'"
             if (-not $svc) { throw 'PulseIndex service was not registered' }
             $expected = Join-Path $root 'Pulse.Index.exe'
@@ -169,10 +173,14 @@ jobs:
           }
           finally {
             if (Test-Path -LiteralPath $exe) {
-              & $exe --uninstall
-              if ($LASTEXITCODE -ne 0) {
+              $uninstall = Start-Process -FilePath $exe -ArgumentList '--uninstall' -PassThru
+              if (-not $uninstall.WaitForExit(60000)) {
+                $uninstall.Kill()
                 $failed = $true
-                Write-Error "Portable PulseIndex uninstall failed with $LASTEXITCODE"
+                Write-Error 'Portable PulseIndex uninstall timed out'
+              } elseif ($uninstall.ExitCode -ne 0) {
+                $failed = $true
+                Write-Error "Portable PulseIndex uninstall failed with $($uninstall.ExitCode)"
               }
             }
             if (Get-Service -Name 'PulseIndex' -ErrorAction SilentlyContinue) {
