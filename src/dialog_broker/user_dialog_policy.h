@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../common/takeover_exclusions.h"
+#include <shlobj.h>
 #include <exception>
 
 namespace pulse::dialog_broker {
