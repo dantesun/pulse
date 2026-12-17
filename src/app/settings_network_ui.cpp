@@ -36,7 +36,7 @@ void ShowHttpProxyForm(AppState& state, std::wstring initial, bool invalid) {
     input.id = "proxy";
     input.type = extensions::UiNodeType::TextInput;
     input.state = "proxy";
-    input.placeholder = L"http://127.0.0.1:7890";
+    input.placeholder = "http://127.0.0.1:7890";
     input.validation = extensions::UiValidation{
         false, 0, 260, json::Utf8(l10n::Get(I::NetworkProxyInvalid))};
     tree.root.children.push_back(std::move(input));
