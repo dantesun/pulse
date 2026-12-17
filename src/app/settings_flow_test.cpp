@@ -1445,7 +1445,7 @@ int RunRecentRecordingSettingsTest(pulse::AppState& s, const wchar_t* output) {
     const auto row = layout.recent_items_row;
     const auto recent_label = l10n::Get(l10n::StringId::SettingsRecentItems);
     check(row.right > row.left && (recent_label.find(L"最近") != std::wstring::npos ||
-          recent_label.find(L"Recent") != std::wstring::npos),
+          recent_label.find(L"recently used") != std::wstring::npos),
         "File operations shows the recent recording setting label");
     s.places.RecordRecent(L"C:\\recent-recording-existing.txt", app::PlaceItemKind::File);
     const auto click = [&] {
