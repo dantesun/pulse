@@ -101,10 +101,20 @@ jobs:
           @"
           Pulse $version portable (Windows x64)
 
-          Extract this folder and run pulse.exe. Settings, caches, logs and state
-          stay under the PulseData folder beside pulse.exe; no installer or system
-          service is registered. Keep the folder writable. Existing data can be
-          imported from Settings > About & diagnostics.
+          Extract this folder and run pulse.exe. Settings, caches, logs, state and
+          optional index data stay under the PulseData folder beside pulse.exe.
+          No installer is required and nothing is registered automatically. Keep
+          the folder writable. Existing data can be imported from Settings > About
+          & diagnostics.
+
+          Optional PulseIndex background service:
+          - Pulse.Index.exe is included. Install the service from Settings >
+            Search & indexing; Windows asks for administrator approval. The
+            service runs Pulse.Index.exe from this folder, and its configuration,
+            index and service log stay under this folder's PulseData.
+          - Pulse does not register the service automatically. Before moving or
+            deleting this folder, stop Pulse and run "Pulse.Index.exe --uninstall"
+            from this folder in an elevated command prompt.
 
           Independent HTTP proxy:
           - Set the environment variable PULSE_HTTP_PROXY=http://127.0.0.1:7890

@@ -87,7 +87,8 @@ jobs:
             pulse_file_dialog_wrapper_test `
             pulse_file_dialog_runtime_entry_test `
             pulse_http_proxy_test `
-            pulse_http_proxy_live_test
+            pulse_http_proxy_live_test `
+            pulse_index
           if ($LASTEXITCODE -ne 0) { throw 'Integration build failed' }
 
       - name: Run file dialog and HTTP proxy integration tests
@@ -132,3 +133,52 @@ jobs:
           if ($process.ExitCode -ne 0 -or $text -match '\[FAIL\]' -or $text -notmatch 'failures=0') {
             throw "Pulse privacy settings integration test failed (exit code $($process.ExitCode))"
           }
+
+      - name: Verify portable PulseIndex service install and uninstall
+        run: |
+          $root = Join-Path $PWD 'bench_data/portable-index-service'
+          if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $exe = Join-Path $root 'Pulse.Index.exe'
+          Copy-Item -LiteralPath 'build-integration/Pulse.Index.exe' -Destination $exe
+          if (Get-Service -Name 'PulseIndex' -ErrorAction SilentlyContinue) {
+            throw 'PulseIndex already exists before the portable service test'
+          }
+          $failed = $false
+          try {
+            Remove-Item Env:PULSE_DATA_ROOT -ErrorAction SilentlyContinue
+            & $exe --install
+            if ($LASTEXITCODE -ne 0) { throw "Portable PulseIndex install failed with $LASTEXITCODE" }
+            $svc = Get-CimInstance Win32_Service -Filter "Name='PulseIndex'"
+            if (-not $svc) { throw 'PulseIndex service was not registered' }
+            $expected = Join-Path $root 'Pulse.Index.exe'
+            if ($svc.PathName -notlike "*$expected*") {
+              throw "PulseIndex does not run the portable binary: $($svc.PathName)"
+            }
+            if ($svc.State -ne 'Running') { throw "PulseIndex is not running: $($svc.State)" }
+            $data = Join-Path $root 'PulseData'
+            foreach ($relative in @('index-config.json', 'index-service.log', 'Index')) {
+              if (-not (Test-Path -LiteralPath (Join-Path $data $relative))) {
+                throw "Missing portable service data: PulseData\$relative"
+              }
+            }
+          }
+          catch {
+            $failed = $true
+            Write-Error $_
+          }
+          finally {
+            if (Test-Path -LiteralPath $exe) {
+              & $exe --uninstall
+              if ($LASTEXITCODE -ne 0) {
+                $failed = $true
+                Write-Error "Portable PulseIndex uninstall failed with $LASTEXITCODE"
+              }
+            }
+            if (Get-Service -Name 'PulseIndex' -ErrorAction SilentlyContinue) {
+              & sc.exe stop PulseIndex | Out-Null
+              & sc.exe delete PulseIndex | Out-Null
+            }
+            if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+          }
+          if ($failed) { throw 'Portable PulseIndex service verification failed' }

@@ -611,7 +611,7 @@ BEGIN
     IDS_OP_SPEED_HISTORY "傳輸速度變化歷史"
     IDS_OP_PEAK "峰值: "
     IDS_SETTINGS_ABORTED "設定操作異常終止。"
-    IDS_SETTINGS_SERVICE_START_ERROR "無法安裝或啟動 PulseIndex 服務。若剛覆蓋安裝，請檢視 C:\\ProgramData\\Pulse\\index-service.log。"
+    IDS_SETTINGS_SERVICE_START_ERROR "無法安裝或啟動 PulseIndex 服務。若剛覆蓋安裝，請檢視 PulseData\\index-service.log。"
     IDS_SETTINGS_SERVICE_ERROR "無法安裝或啟動索引服務。管理員授權可能已取消，或服務啟動後異常退出。"
     IDS_SETTINGS_REMOVE_SERVER_ERROR "無法移除共用或掛載資料夾。"
     IDS_SETTINGS_ADD_SERVER_ERROR "無法新增共用或掛載資料夾。"

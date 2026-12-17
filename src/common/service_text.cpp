@@ -54,7 +54,7 @@ constexpr ServicePhrase kServiceExact[] = {
      L"The index move did not finish and the original index was kept. Check the target folder's permissions and the drive connection, then try again."},
 
     // index configuration
-    {L"无法定位 ProgramData 索引目录", L"Could not locate the ProgramData index folder"},
+    {L"无法定位索引数据目录", L"Could not locate the index data folder"},
     {L"无法读取索引配置", L"Could not read the index configuration"},
     {L"索引配置为空或损坏", L"The index configuration is empty or damaged"},
     {L"保存索引配置失败", L"Could not save the index configuration"},

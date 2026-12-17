@@ -373,7 +373,7 @@ bool LoadMachineConfig(IndexConfig& config, std::wstring* error) {
     std::wstring path = MachineConfigPath();
     if (path.empty()) {
         config.load_failed = true;
-        SetError(error, L"无法定位 ProgramData 索引目录");
+        SetError(error, L"无法定位索引数据目录");
         return false;
     }
     // Older releases kept machine configuration inside the default data directory.
@@ -389,7 +389,7 @@ bool SaveMachineConfig(const IndexConfig& config, std::wstring* error) {
     }
     const std::wstring path = MachineConfigPath();
     if (path.empty()) {
-        SetError(error, L"无法定位 ProgramData 索引目录");
+        SetError(error, L"无法定位索引数据目录");
         return false;
     }
     if (!pulse::WriteUtf8FileAtomic(path, ConfigJson(config))) {
