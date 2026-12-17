@@ -2579,8 +2579,8 @@ LRESULT CALLBACK WndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
             settings_callbacks.confirm_legacy_import = [s](const std::wstring& source,
                                                            const std::wstring& target) {
                 std::wstring message = l10n::Get(l10n::StringId::LegacyImportConfirmMessage);
-                for (const auto& [key, value] : {std::pair{L"{source}", source},
-                                                 std::pair{L"{target}", target}}) {
+                for (const auto& [key, value] : {std::pair<std::wstring, std::wstring>{L"{source}", source},
+                                                 std::pair<std::wstring, std::wstring>{L"{target}", target}}) {
                     const size_t at = message.find(key);
                     if (at != std::wstring::npos) message.replace(at, key.size(), value);
                 }
