@@ -15,6 +15,7 @@ public:
 private:
     std::wstring Key(REFGUID guid) const;
     std::wstring app_key_;
+    bool file_backend_ = false;
 };
 }
 

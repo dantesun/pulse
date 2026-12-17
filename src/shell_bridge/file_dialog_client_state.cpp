@@ -1,10 +1,13 @@
 #include "file_dialog_client_state.h"
+#include "../common/portable_state_store.h"
 #include <cwctype>
 #include <vector>
 #include <string_view>
 
 namespace pulse::shell_bridge {
 namespace {
+constexpr wchar_t kProductionRegistryRoot[] = L"Software\\Pulse\\FileDialogClients";
+constexpr wchar_t kStateSubdirectory[] = L"FileDialogClients";
 bool ValidDirectory(std::wstring_view path) noexcept {
     if (path.empty() || path.size() >= 32768) return false;
     bool unc = false;
@@ -50,9 +53,10 @@ std::wstring ProcessIdentity() {
 }
 }
 FileDialogClientState::FileDialogClientState()
-    : FileDialogClientState(ProcessIdentity(), L"Software\\Pulse\\FileDialogClients") {}
+    : FileDialogClientState(ProcessIdentity(), kProductionRegistryRoot) {}
 FileDialogClientState::FileDialogClientState(std::wstring app_identity, std::wstring registry_root) {
     if (app_identity.empty() || registry_root.empty()) return;
+    file_backend_ = registry_root == kProductionRegistryRoot;
     constexpr wchar_t digits[] = L"0123456789abcdef";
     app_key_ = std::move(registry_root);
     size_t column = 0;
@@ -74,6 +78,12 @@ std::wstring FileDialogClientState::Key(REFGUID guid) const {
 std::optional<std::wstring> FileDialogClientState::Read(REFGUID guid) const noexcept try {
     const auto key = Key(guid);
     if (key.empty()) return std::nullopt;
+    if (file_backend_) {
+        std::wstring directory;
+        if (!pulse::data::state::ReadString(kStateSubdirectory, key, directory)) return std::nullopt;
+        if (!ValidDirectory(directory)) return std::nullopt;
+        return directory;
+    }
     KeyHandle handle;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, KEY_QUERY_VALUE, &handle.value) != ERROR_SUCCESS) return std::nullopt;
     DWORD type = 0, bytes = 0;
@@ -90,6 +100,7 @@ std::optional<std::wstring> FileDialogClientState::Read(REFGUID guid) const noex
 bool FileDialogClientState::Write(REFGUID guid, const std::wstring& directory) const noexcept try {
     const auto key = Key(guid);
     if (key.empty() || !ValidDirectory(directory)) return false;
+    if (file_backend_) return pulse::data::state::WriteString(kStateSubdirectory, key, directory);
     KeyHandle handle;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &handle.value, nullptr) != ERROR_SUCCESS) return false;
     return RegSetValueExW(handle.value, L"Directory", 0, REG_SZ, reinterpret_cast<const BYTE*>(directory.c_str()),
@@ -98,6 +109,7 @@ bool FileDialogClientState::Write(REFGUID guid, const std::wstring& directory) c
 bool FileDialogClientState::Clear(REFGUID guid) const noexcept try {
     const auto key = Key(guid);
     if (key.empty()) return false;
+    if (file_backend_) return pulse::data::state::RemoveValue(kStateSubdirectory, key);
     const LSTATUS status = RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
     return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND;
 } catch (...) { return false; }

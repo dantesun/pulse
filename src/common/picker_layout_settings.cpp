@@ -1,5 +1,6 @@
 #include "app_runtime_paths.h"
 #include "picker_layout_settings.h"
+#include "portable_state_store.h"
 #include "windows_compat.h"
 #include <cstddef>
 #include <cstring>
@@ -9,6 +10,8 @@
 namespace pulse::picker_layout {
 namespace {
 constexpr wchar_t kRoot[] = L"Software\\Pulse\\PickerLayout\\v1";
+constexpr wchar_t kStateSubdirectory[] = L"PickerLayout/v1";
+bool UsesProductionState(const std::wstring& root) { return root == kRoot; }
 struct WireState {
     DWORD magic = 0x504C5931, version = 3, size = 0, count = 0;
     int view_mode = 0, sort = 0;
@@ -82,16 +85,25 @@ bool SaveForIdentity(const std::wstring& root,const std::wstring& id,int mode,co
     data.resize(icon_offset + sizeof(s.icon_dip));
     memcpy(data.data() + icon_offset, &s.icon_dip, sizeof(s.icon_dip));
     wire.size = static_cast<DWORD>(data.size()); memcpy(data.data(), &wire, sizeof(wire));
+    const auto name = Value(id, mode);
+    if (UsesProductionState(root))
+        return data::state::WriteRaw(kStateSubdirectory, name, data::state::ValueType::Binary, data.data(), data.size());
     HKEY key{}; if (RegCreateKeyExW(HKEY_CURRENT_USER,root.c_str(),0,nullptr,0,KEY_SET_VALUE,nullptr,&key,nullptr)!=ERROR_SUCCESS) return false;
-    auto name=Value(id,mode);
     auto result=RegSetValueExW(key,name.c_str(),0,REG_BINARY,data.data(),wire.size); RegCloseKey(key); return result==ERROR_SUCCESS;
 }
 bool LoadForIdentity(const std::wstring& root,const std::wstring& id,int mode,State& s) {
     if (id.empty() || mode < 0 || mode > 3) return false;
     DWORD size=0; auto name=Value(id,mode);
-    if (RegGetValueW(HKEY_CURRENT_USER,root.c_str(),name.c_str(),RRF_RT_REG_BINARY,nullptr,nullptr,&size)!=ERROR_SUCCESS || size < sizeof(WireState) || size > kMaxBytes) return false;
-    std::vector<BYTE> data(size);
-    if (RegGetValueW(HKEY_CURRENT_USER,root.c_str(),name.c_str(),RRF_RT_REG_BINARY,nullptr,data.data(),&size)!=ERROR_SUCCESS || size!=data.size()) return false;
+    std::vector<BYTE> data;
+    if (UsesProductionState(root)) {
+        if (!data::state::ReadRaw(kStateSubdirectory, name, data::state::ValueType::Binary, data) ||
+            data.size() < sizeof(WireState) || data.size() > kMaxBytes) return false;
+        size = static_cast<DWORD>(data.size());
+    } else {
+        if (RegGetValueW(HKEY_CURRENT_USER,root.c_str(),name.c_str(),RRF_RT_REG_BINARY,nullptr,nullptr,&size)!=ERROR_SUCCESS || size < sizeof(WireState) || size > kMaxBytes) return false;
+        data.resize(size);
+        if (RegGetValueW(HKEY_CURRENT_USER,root.c_str(),name.c_str(),RRF_RT_REG_BINARY,nullptr,data.data(),&size)!=ERROR_SUCCESS || size!=data.size()) return false;
+    }
     WireState wire{}; memcpy(&wire,data.data(),sizeof(wire));
     if (wire.magic!=0x504C5931 || (wire.version!=2 && wire.version!=3) || wire.size!=size || wire.count>64 || wire.descending>1 || wire.maximized>1 || wire.has_placement>1) return false;
     State candidate;
@@ -128,6 +140,18 @@ std::vector<std::wstring> LoadRecentFormatsForIdentity(const std::wstring& root,
     std::vector<std::wstring> patterns;
     if (id.empty() || mode < 0 || mode > 3) return patterns;
     const auto name = L"formats:" + Value(id, mode);
+    if (UsesProductionState(root)) {
+        std::vector<std::wstring> stored;
+        if (!data::state::ReadMultiStrings(kStateSubdirectory, name, stored)) return patterns;
+        size_t units = 1;
+        for (const auto& item : stored) units += item.size() + 1;
+        if (units * sizeof(wchar_t) > 16 * 1024) return patterns;
+        for (auto& item : stored) {
+            if (patterns.size() >= kMaxRecentFormats) break;
+            if (item.size() <= 512) patterns.push_back(std::move(item));
+        }
+        return patterns;
+    }
     DWORD size = 0;
     if (RegGetValueW(HKEY_CURRENT_USER, root.c_str(), name.c_str(), RRF_RT_REG_MULTI_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS ||
         size < sizeof(wchar_t) || size > 16 * 1024) return patterns;
@@ -149,9 +173,12 @@ bool SaveRecentFormatsForIdentity(const std::wstring& root, const std::wstring& 
         block += pattern; block.push_back(L'\0'); ++count;
     }
     block.push_back(L'\0');
+    const auto name = L"formats:" + Value(id, mode);
+    if (UsesProductionState(root))
+        return data::state::WriteRaw(kStateSubdirectory, name, data::state::ValueType::MultiString,
+            block.data(), block.size() * sizeof(wchar_t));
     HKEY key{};
     if (RegCreateKeyExW(HKEY_CURRENT_USER, root.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return false;
-    const auto name = L"formats:" + Value(id, mode);
     const auto result = RegSetValueExW(key, name.c_str(), 0, REG_MULTI_SZ, reinterpret_cast<const BYTE*>(block.data()),
                                        static_cast<DWORD>(block.size() * sizeof(wchar_t)));
     RegCloseKey(key);
@@ -160,15 +187,17 @@ bool SaveRecentFormatsForIdentity(const std::wstring& root, const std::wstring& 
 uint32_t LoadFlagsForIdentity(const std::wstring& root, const std::wstring& id, int mode) {
     if (id.empty() || mode < 0 || mode > 3) return 0;
     const auto name = L"flags:" + Value(id, mode);
+    if (UsesProductionState(root)) return data::state::ReadDword(kStateSubdirectory, name, 0);
     DWORD flags = 0, size = sizeof(flags);
     if (RegGetValueW(HKEY_CURRENT_USER, root.c_str(), name.c_str(), RRF_RT_REG_DWORD, nullptr, &flags, &size) != ERROR_SUCCESS) return 0;
     return flags;
 }
 bool SaveFlagsForIdentity(const std::wstring& root, const std::wstring& id, int mode, uint32_t flags) {
     if (id.empty() || mode < 0 || mode > 3) return false;
+    const auto name = L"flags:" + Value(id, mode);
+    if (UsesProductionState(root)) return data::state::WriteDword(kStateSubdirectory, name, flags);
     HKEY key{};
     if (RegCreateKeyExW(HKEY_CURRENT_USER, root.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return false;
-    const auto name = L"flags:" + Value(id, mode);
     const DWORD value = flags;
     const auto result = RegSetValueExW(key, name.c_str(), 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value));
     RegCloseKey(key);
@@ -180,19 +209,13 @@ uint64_t LoadLastOpened(int mode) {
     const auto id = Identity();
     if (id.empty() || mode < 0 || mode > 3) return 0;
     const auto name = L"opened:" + Value(id, mode);
-    uint64_t ticks = 0; DWORD size = sizeof(ticks);
-    if (RegGetValueW(HKEY_CURRENT_USER, kRoot, name.c_str(), RRF_RT_REG_QWORD, nullptr, &ticks, &size) != ERROR_SUCCESS) return 0;
-    return ticks;
+    return data::state::ReadQword(kStateSubdirectory, name, 0);
 }
 bool SaveLastOpened(int mode, uint64_t ticks) {
     const auto id = Identity();
     if (id.empty() || mode < 0 || mode > 3 || !ticks) return false;
-    HKEY key{};
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kRoot, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return false;
     const auto name = L"opened:" + Value(id, mode);
-    const auto result = RegSetValueExW(key, name.c_str(), 0, REG_QWORD, reinterpret_cast<const BYTE*>(&ticks), sizeof(ticks));
-    RegCloseKey(key);
-    return result == ERROR_SUCCESS;
+    return data::state::WriteQword(kStateSubdirectory, name, ticks);
 }
 std::vector<std::wstring> LoadRecentFormats(int mode) { return LoadRecentFormatsForIdentity(kRoot, Identity(), mode); }
 bool SaveRecentFormats(int mode, const std::vector<std::wstring>& patterns) { return SaveRecentFormatsForIdentity(kRoot, Identity(), mode, patterns); }
@@ -200,6 +223,18 @@ std::vector<std::wstring> LoadAppPinnedForIdentity(const std::wstring& root, con
     std::vector<std::wstring> paths;
     if (id.empty()) return paths;
     const auto name = L"pinned:" + id;
+    if (UsesProductionState(root)) {
+        std::vector<std::wstring> stored;
+        if (!data::state::ReadMultiStrings(kStateSubdirectory, name, stored)) return paths;
+        size_t units = 1;
+        for (const auto& item : stored) units += item.size() + 1;
+        if (units * sizeof(wchar_t) > 64 * 1024) return paths;
+        for (auto& item : stored) {
+            if (paths.size() >= kMaxAppPinnedPlaces) break;
+            if (item.size() <= 1024) paths.push_back(std::move(item));
+        }
+        return paths;
+    }
     DWORD size = 0;
     if (RegGetValueW(HKEY_CURRENT_USER, root.c_str(), name.c_str(), RRF_RT_REG_MULTI_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS ||
         size < sizeof(wchar_t) || size > 64 * 1024) return paths;
@@ -225,9 +260,12 @@ bool SaveAppPinnedForIdentity(const std::wstring& root, const std::wstring& id, 
         block += path; block.push_back(L'\0');
     }
     block.push_back(L'\0');
+    const auto name = L"pinned:" + id;
+    if (UsesProductionState(root))
+        return data::state::WriteRaw(kStateSubdirectory, name, data::state::ValueType::MultiString,
+            block.data(), block.size() * sizeof(wchar_t));
     HKEY key{};
     if (RegCreateKeyExW(HKEY_CURRENT_USER, root.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return false;
-    const auto name = L"pinned:" + id;
     const auto result = RegSetValueExW(key, name.c_str(), 0, REG_MULTI_SZ,
         reinterpret_cast<const BYTE*>(block.data()), static_cast<DWORD>(block.size() * sizeof(wchar_t)));
     RegCloseKey(key);
@@ -249,6 +287,19 @@ std::vector<int> LoadGroupOrderForIdentity(const std::wstring& root, const std::
     std::vector<int> ids;
     if (id.empty()) return ids;
     const auto name = L"order:" + id;
+    if (UsesProductionState(root)) {
+        std::vector<uint8_t> bytes;
+        if (!data::state::ReadBinary(kStateSubdirectory, name, bytes) || bytes.size() % sizeof(int32_t) ||
+            bytes.size() > kMaxGroupOrder * sizeof(int32_t)) return ids;
+        ids.resize(bytes.size() / sizeof(int32_t));
+        for (size_t i = 0; i < ids.size(); ++i) {
+            int32_t value = 0;
+            std::memcpy(&value, bytes.data() + i * sizeof(int32_t), sizeof(value));
+            ids[i] = value;
+        }
+        if (!ValidGroupOrder(ids)) ids.clear();
+        return ids;
+    }
     int32_t data[kMaxGroupOrder]{};
     DWORD size = sizeof(data);
     if (RegGetValueW(HKEY_CURRENT_USER, root.c_str(), name.c_str(), RRF_RT_REG_BINARY, nullptr, data, &size) != ERROR_SUCCESS ||
@@ -259,9 +310,16 @@ std::vector<int> LoadGroupOrderForIdentity(const std::wstring& root, const std::
 }
 bool SaveGroupOrderForIdentity(const std::wstring& root, const std::wstring& id, const std::vector<int>& ids) {
     if (id.empty() || !ValidGroupOrder(ids)) return false;
+    const auto name = L"order:" + id;
+    if (UsesProductionState(root)) {
+        if (ids.empty()) return data::state::RemoveValue(kStateSubdirectory, name);
+        int32_t data[kMaxGroupOrder]{};
+        for (size_t i = 0; i < ids.size(); ++i) data[i] = static_cast<int32_t>(ids[i]);
+        return data::state::WriteRaw(kStateSubdirectory, name, data::state::ValueType::Binary,
+            data, ids.size() * sizeof(int32_t));
+    }
     HKEY key{};
     if (RegCreateKeyExW(HKEY_CURRENT_USER, root.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return false;
-    const auto name = L"order:" + id;
     LSTATUS result;
     if (ids.empty()) {
         result = RegDeleteValueW(key, name.c_str());

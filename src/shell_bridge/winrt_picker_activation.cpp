@@ -1,4 +1,5 @@
 #include "winrt_picker_activation.h"
+#include "../common/portable_state_store.h"
 #include <shobjidl.h>
 #include <winstring.h>
 #include <shlobj.h>
@@ -42,18 +43,10 @@ std::wstring WinRtSettingsValueName(std::wstring_view settings_id) {
 std::optional<std::u16string> ReadRememberedDirectory(std::wstring_view settings_id) noexcept {
     if (settings_id.empty()) return std::nullopt;
     try {
-        HKEY key = nullptr;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Pulse\\WinRtPickerState", 0, KEY_READ, &key) != ERROR_SUCCESS)
-            return std::nullopt;
-        struct Close { HKEY h; ~Close() { RegCloseKey(h); } } close{key};
         const auto value_name = WinRtSettingsValueName(settings_id);
-        DWORD type = 0, bytes = 0;
-        if (RegQueryValueExW(key, value_name.c_str(), nullptr, &type, nullptr, &bytes) != ERROR_SUCCESS ||
-            type != REG_SZ || bytes < sizeof(wchar_t) || bytes > 65536)
-            return std::nullopt;
-        std::wstring folder(bytes / sizeof(wchar_t), L'\0');
-        if (RegQueryValueExW(key, value_name.c_str(), nullptr, &type, reinterpret_cast<BYTE*>(folder.data()), &bytes) != ERROR_SUCCESS)
-            return std::nullopt;
+        std::wstring folder;
+        if (!pulse::data::state::ReadString(L"WinRT/PickerState", value_name, folder) ||
+            folder.size() > 32767) return std::nullopt;
         while (!folder.empty() && folder.back() == L'\0') folder.pop_back();
         if (folder.empty()) return std::nullopt;
         const DWORD attrs = GetFileAttributesW(folder.c_str());
@@ -62,15 +55,10 @@ std::optional<std::u16string> ReadRememberedDirectory(std::wstring_view settings
     } catch (...) { return std::nullopt; }
 }
 void WriteRememberedDirectory(std::wstring_view settings_id, const std::wstring& directory) noexcept {
-    if (settings_id.empty() || directory.empty()) return;
+    if (settings_id.empty() || directory.empty() || directory.size() > 32767) return;
     try {
-        HKEY key = nullptr;
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Pulse\\WinRtPickerState", 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) != ERROR_SUCCESS)
-            return;
-        struct Close { HKEY h; ~Close() { RegCloseKey(h); } } close{key};
         const auto value_name = WinRtSettingsValueName(settings_id);
-        const DWORD bytes = static_cast<DWORD>((directory.size() + 1) * sizeof(wchar_t));
-        RegSetValueExW(key, value_name.c_str(), 0, REG_SZ, reinterpret_cast<const BYTE*>(directory.c_str()), bytes);
+        pulse::data::state::WriteString(L"WinRT/PickerState", value_name, directory);
     } catch (...) {}
 }
 Services WrapWithSettingsState(const Services& services, const hstring& settings_id, bool folder_result) {
