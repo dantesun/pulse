@@ -205,7 +205,7 @@ add_library(pulse_crash_reporter STATIC
     src/common/diagnostics_archive.cpp
     src/common/diagnostics_package.cpp)
 target_include_directories(pulse_crash_reporter PUBLIC "${CMAKE_BINARY_DIR}/generated")
-target_link_libraries(pulse_crash_reporter PUBLIC dbghelp shell32 bcrypt version advapi32 pulse_localization pulse_runtime_log)
+target_link_libraries(pulse_crash_reporter PUBLIC dbghelp shell32 bcrypt version advapi32 winhttp pulse_localization pulse_runtime_log)
 
 add_library(pulse_virtual_disk STATIC src/common/virtual_disk_eject.cpp)
 target_compile_features(pulse_virtual_disk PRIVATE cxx_std_20)
