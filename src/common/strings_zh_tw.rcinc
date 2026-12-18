@@ -7421,4 +7421,6 @@ BEGIN
     IDS_ABOUT_NETWORK_LOG_PATH "網路日誌檔案"
     IDS_ABOUT_NETWORK_SCOPE "代理覆蓋範圍"
     IDS_ABOUT_NETWORK_SCOPE_VALUE "Pulse 的 WinHTTP 請求和 Pulse 啟動的 Git；外部瀏覽器、stdio MCP 和擴充子處理程序不受控。"
+    IDS_UPDATE_SERVICE "更新服務"
+    IDS_SETTINGS_SERVICE_OTHER_LOCATION "偵測到其他資料夾的 PulseIndex 服務。請點選「更新服務」，改用目前便攜目錄的索引和資料。"
 END

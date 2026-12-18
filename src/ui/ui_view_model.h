@@ -1846,6 +1846,7 @@ struct WindowViewModel {
     std::vector<SettingsRowView> settings_items;
     bool settings_index_service = false;
     bool settings_index_installed = false;
+    bool settings_index_service_mismatch = false;
     std::wstring settings_index_status;
     std::wstring settings_index_path;
     bool settings_index_migrating = false;

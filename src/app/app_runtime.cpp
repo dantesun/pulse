@@ -50,6 +50,7 @@
 #include "download_source_probe.h"
 #include "ai_assistant_settings.h"
 #include "about_info.h"
+#include "../common/portable_data_root.h"
 #include "../ui/lumatext_renderer.h"
 #include "../ui/link_type_text.h"
 #include "../ui/fluent_menu.h"
@@ -1150,7 +1151,9 @@ void FillPaneSlots(AppState& s, ui::WindowViewModel& vm) {
                 vm.settings_update_status = l10n::Get(l10n::StringId::UpdateUpToDate);
             }
             vm.settings_bloom = &s.bloom_accent;
-            vm.settings_index_service = s.index.Connected() && s.index.ServiceMode();
+            vm.settings_index_service_mismatch = s.settings.service_mismatch();
+            vm.settings_index_service = s.index.Connected() && s.index.ServiceMode() &&
+                !vm.settings_index_service_mismatch;
             vm.settings_index_installed = s.settings.service_installed();
             // Index and network-index texts are Simplified (most come from
             // Pulse.Index.exe); localize them here, at the display boundary.
@@ -1174,8 +1177,15 @@ void FillPaneSlots(AppState& s, ui::WindowViewModel& vm) {
             }
             if (vm.settings_index_migrating)
                 vm.settings_index_status = l10n::Get(l10n::StringId::IndexMigrating);
-            vm.settings_index_path = s.index.IndexPath();
+            vm.settings_index_path = vm.settings_index_service_mismatch
+                ? [&] {
+                    const std::wstring root = pulse::data::Root();
+                    return root.empty() ? std::wstring{} : root + L"\\Index";
+                }()
+                : s.index.IndexPath();
             vm.settings_index_error = l10n::ServiceText(s.settings.error());
+            if (vm.settings_index_service_mismatch && vm.settings_index_error.empty())
+                vm.settings_index_error = l10n::Get(l10n::StringId::SettingsServiceOtherLocation);
             vm.settings_index_volumes.clear();
             vm.settings_index_excluded_paths = s.index.ExcludedPaths();
             {

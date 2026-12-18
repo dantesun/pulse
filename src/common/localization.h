@@ -7433,6 +7433,8 @@ enum class StringId : UINT {
     AboutNetworkLogPath = IDS_ABOUT_NETWORK_LOG_PATH,
     AboutNetworkScope = IDS_ABOUT_NETWORK_SCOPE,
     AboutNetworkScopeValue = IDS_ABOUT_NETWORK_SCOPE_VALUE,
+    UpdateService = IDS_UPDATE_SERVICE,
+    SettingsServiceOtherLocation = IDS_SETTINGS_SERVICE_OTHER_LOCATION,
 };
 
 bool IsLanguageId(std::wstring_view id) noexcept;

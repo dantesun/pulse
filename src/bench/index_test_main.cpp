@@ -319,6 +319,16 @@ void RunIndexExecutableTests() {
               IndexExecutableFromServiceCommand(L"Pulse.Index.exe --service").empty() &&
               IndexExecutableFromServiceCommand(L"").empty(),
           L"service command: other images rejected");
+    Check(SameExecutablePath(L"D:\\Pulse-1.0.66-portable-win-x64\\Pulse.Index.exe",
+                             L"d:/pulse-1.0.66-portable-win-x64/pulse.index.exe") &&
+              !SameExecutablePath(L"D:\\Pulse-1.0.65-portable-win-x64\\Pulse.Index.exe",
+                                  L"D:\\Pulse-1.0.66-portable-win-x64\\Pulse.Index.exe"),
+          L"service executable identity depends on folder, ignoring case and slashes");
+    const std::wstring old_service_image = IndexExecutableFromServiceCommand(
+        L"\"D:\\Pulse-1.0.65-portable-win-x64\\Pulse.Index.exe\" --service");
+    Check(!old_service_image.empty() &&
+              !SameExecutablePath(old_service_image, L"D:\\Pulse-1.0.66-portable-win-x64\\Pulse.Index.exe"),
+          L"older portable service does not match the current portable directory");
     const std::wstring downloads = L"D:\\Users\\qwer5\\Downloads\\Pulse.Index.exe";
     const std::wstring service = L"\"" + installed + L"\" --service";
     auto only = [](std::initializer_list<std::wstring> files) {

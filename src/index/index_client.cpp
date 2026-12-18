@@ -32,13 +32,21 @@ bool IndexConfigurationRunning() {
     return GetLastError() == ERROR_ACCESS_DENIED;
 }
 
+constexpr wchar_t kServiceOtherLocationStatus[] =
+    L"PulseIndex 服务来自其他位置，请在设置中更新服务";
+
+std::wstring SiblingIndexExecutable() {
+    const std::wstring exe = CurrentIndexProcessPath();
+    if (exe.empty()) return {};
+    const size_t slash = exe.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return kIndexExecutableName.data();
+    return exe.substr(0, slash + 1) + kIndexExecutableName.data();
+}
+
 } // namespace
 
 std::wstring IndexClient::ExePath() {
-    wchar_t exe[MAX_PATH]{};
-    GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
-    wchar_t* slash = wcsrchr(exe, L'\\');
-    const std::wstring sibling = slash ? std::wstring(exe, slash + 1) + L"Pulse.Index.exe" : L"Pulse.Index.exe";
+    const std::wstring sibling = SiblingIndexExecutable();
     if (IsFile(sibling)) return sibling;  // common case: no service query
     return ResolveIndexExecutable(sibling, InstalledServiceCommand(kServiceName), IsFile);
 }
@@ -110,6 +118,7 @@ void IndexClient::Stop() {
 // The host normally stops between searches. Throttle failed starts only
 // until a successful handshake. Interactive users have SERVICE_START.
 void IndexClient::StartStoppedService() {
+    if (pipe_name_ == kPipeName && ServiceExecutableMismatch()) return;
     const ULONGLONG now = GetTickCount64();
     if (service_start_tick_ && now - service_start_tick_ < 30000) return;
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
@@ -185,6 +194,11 @@ void IndexClient::PurgeIndexFolder(const std::wstring& root) {
 bool IndexClient::SpawnHelper() {
     if (pipe_name_ != kPipeName) return false;
     if (ServiceInstalled()) {
+        if (ServiceExecutableMismatch()) {
+            std::lock_guard<std::mutex> lock(mu_);
+            status_ = kServiceOtherLocationStatus;
+            return false;
+        }
         StartStoppedService();
         {
             std::lock_guard<std::mutex> lock(mu_);
@@ -218,6 +232,21 @@ bool IndexClient::EnsureConnected() {
     {
         std::lock_guard<std::mutex> lock(pipe_mu_);
         if (pipe_ != INVALID_HANDLE_VALUE) return true;
+    }
+    // The pipe is global: a service installed from an older portable folder
+    // would answer here while using its own data root. Require an explicit
+    // service update instead of silently reading that stale configuration.
+    if (pipe_name_ == kPipeName && ServiceExecutableMismatch()) {
+        bool changed = false;
+        {
+            std::lock_guard<std::mutex> lock(mu_);
+            if (status_ != kServiceOtherLocationStatus) {
+                status_ = kServiceOtherLocationStatus;
+                changed = true;
+            }
+        }
+        if (changed && notify_ && status_msg_) PostMessageW(notify_, status_msg_, 0, 0);
+        return false;
     }
     auto try_open = [&]() -> HANDLE {
         HANDLE h = CreateFileW(pipe_name_.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
@@ -521,7 +550,8 @@ void IndexClient::Worker() {
         }
         if (!EnsureConnected()) {
             std::unique_lock lock(mu_);
-            if (status_ != L"找不到 Pulse.Index.exe") status_ = L"索引未连接";
+            if (status_ != L"找不到 Pulse.Index.exe" && status_ != kServiceOtherLocationStatus)
+                status_ = L"索引未连接";
             // An unsuccessful one-shot prewarm must not retry forever.
             volume_refresh_requested_ = false;
             if (live_updates_ || !subscribed_searches_.empty())
@@ -666,6 +696,17 @@ bool IndexClient::ServiceInstalled() const {
     return ok;
 }
 
+bool IndexClient::ServiceExecutableMismatch() const {
+    if (pipe_name_ != kPipeName) return false;
+    const std::wstring command = InstalledServiceCommand(kServiceName);
+    if (command.empty()) return false;  // not installed (or not readable)
+    const std::wstring installed = IndexExecutableFromServiceCommand(command);
+    if (installed.empty()) return true; // registered, but not a Pulse.Index.exe command
+    // Without a sibling this Pulse build manages the installed service's own executable.
+    const std::wstring sibling = SiblingIndexExecutable();
+    return IsFile(sibling) && !SameExecutablePath(installed, sibling);
+}
+
 bool IndexClient::RequestInstallService() {
     return InstallServiceElevated();
 }
@@ -748,6 +789,8 @@ bool IndexClient::ConfigureIndexPathElevated(const std::wstring& path, std::wstr
             *error = L"索引位置里有不属于 Pulse 的文件或链接，为保护隐私，索引服务不会使用它。请改选一个空文件夹。"; break;
         case ERROR_SERVICE_NOT_ACTIVE: case ERROR_SERVICE_REQUEST_TIMEOUT:
             *error = L"索引服务未能恢复。原索引文件已保留，请重新启动索引服务后重试。"; break;
+        case kIndexServiceNeedsUpdate:
+            *error = kServiceOtherLocationStatus; break;
         default:
             *error = L"索引迁移未完成，原索引已保留。请检查目标目录的权限和磁盘连接后重试。"; break;
         }

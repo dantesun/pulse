@@ -7443,5 +7443,7 @@
 #define IDS_ABOUT_NETWORK_LOG_PATH                                                       8924
 #define IDS_ABOUT_NETWORK_SCOPE                                                          8925
 #define IDS_ABOUT_NETWORK_SCOPE_VALUE                                                    8926
+#define IDS_UPDATE_SERVICE                                                               8927
+#define IDS_SETTINGS_SERVICE_OTHER_LOCATION                                              8928
 
 #endif  // PULSE_STRING_IDS_H

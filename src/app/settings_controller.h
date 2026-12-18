@@ -259,6 +259,8 @@ public:
     void SetError(std::wstring error) { error_ = std::move(error); }
     bool service_installed() const noexcept { return service_installed_; }
     void SetServiceInstalled(bool installed) noexcept { service_installed_ = installed; }
+    bool service_mismatch() const noexcept { return service_mismatch_; }
+    void SetServiceMismatch(bool mismatch) noexcept { service_mismatch_ = mismatch; }
 
     void BindUi(AppPrefs& prefs, ContextMenuPrefs& context, index::IndexClient& index,
                 index::NetworkAgentClient& network, UiCallbacks callbacks);
@@ -440,6 +442,7 @@ private:
     bool integration_save_failed_ = false;
     unsigned long long integration_enabled_at_ = 0;
     bool service_installed_ = false;
+    bool service_mismatch_ = false;
     AppPrefs* prefs_ = nullptr;
     ContextMenuPrefs* context_ = nullptr;
     index::IndexClient* index_ = nullptr;

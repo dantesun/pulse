@@ -12,6 +12,7 @@
 #include "../ipc/deadline_pipe.h"
 #include "index_directory_security.h"
 #include "index_engine.h"
+#include "index_executable.h"
 #include "search_trace.h"
 #include "index_service_start.h"
 #include "index_config.h"
@@ -1447,7 +1448,10 @@ int InstallService() {
             continue;
         }
 
-        if (!ChangeServiceConfigW(svc, SERVICE_WIN32_OWN_PROCESS, SERVICE_DEMAND_START,
+        const DWORD stop_error = EnsureServiceState(svc, false);
+        if (stop_error != ERROR_SUCCESS) {
+            last_err = stop_error;
+        } else if (!ChangeServiceConfigW(svc, SERVICE_WIN32_OWN_PROCESS, SERVICE_DEMAND_START,
                                   SERVICE_ERROR_NORMAL, bin.c_str(), nullptr, nullptr,
                                   nullptr, nullptr, nullptr, L"Pulse Index")) {
             last_err = GetLastError();
@@ -1520,6 +1524,7 @@ int ConfigureCommand(const std::vector<std::wstring>& args) {
     configuration_lock.locked = wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED;
     if (!configuration_lock.locked) return ERROR_BUSY;
     SetMachineIndexScope(true);
+    if (InstalledServiceRunsOtherIndexExecutable(kServiceName)) return kIndexServiceNeedsUpdate;
     std::wstring error;
     bool ok = false;
     if (args.size() >= 3 && args[1] == L"--configure-volume") {

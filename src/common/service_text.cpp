@@ -52,6 +52,8 @@ constexpr ServicePhrase kServiceExact[] = {
      L"The index service could not be restored. The original index files were kept. Restart the index service and try again."},
     {L"索引迁移未完成，原索引已保留。请检查目标目录的权限和磁盘连接后重试。",
      L"The index move did not finish and the original index was kept. Check the target folder's permissions and the drive connection, then try again."},
+    {L"PulseIndex 服务来自其他位置，请在设置中更新服务",
+     L"PulseIndex is running from another location. Update the service in Settings."},
 
     // index configuration
     {L"无法定位索引数据目录", L"Could not locate the index data folder"},

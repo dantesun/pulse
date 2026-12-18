@@ -609,9 +609,11 @@ void MainRenderer::DrawSettings(const WindowViewModel& vm, const D2D1_RECT_F& re
         const std::wstring actions[] = {
             pulse::l10n::Get(pulse::l10n::StringId::Rebuild),
             pulse::l10n::Get(pulse::l10n::StringId::OpenLocation),
-            pulse::l10n::Get(vm.settings_index_service
-                ? pulse::l10n::StringId::ChangeLocation
-                : pulse::l10n::StringId::InstallService),
+            pulse::l10n::Get(vm.settings_index_service_mismatch
+                ? pulse::l10n::StringId::UpdateService
+                : vm.settings_index_service
+                    ? pulse::l10n::StringId::ChangeLocation
+                    : pulse::l10n::StringId::InstallService),
         };
         for (int i = 0; i < 3; ++i) {
             fluent::ControlState st{};

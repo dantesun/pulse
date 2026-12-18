@@ -7450,3 +7450,5 @@ AboutNetworkLogDisabled	IDS_ABOUT_NETWORK_LOG_DISABLED	8923	已关闭	Disabled
 AboutNetworkLogPath	IDS_ABOUT_NETWORK_LOG_PATH	8924	网络日志文件	Network log file
 AboutNetworkScope	IDS_ABOUT_NETWORK_SCOPE	8925	代理覆盖范围	Proxy coverage
 AboutNetworkScopeValue	IDS_ABOUT_NETWORK_SCOPE_VALUE	8926	Pulse 的 WinHTTP 请求和 Pulse 启动的 Git；外部浏览器、stdio MCP 和扩展子进程不受控。	Pulse WinHTTP requests and Git started by Pulse; external browsers, stdio MCP servers, and extension child processes are not controlled.
+UpdateService	IDS_UPDATE_SERVICE	8927	更新服务	Update service
+SettingsServiceOtherLocation	IDS_SETTINGS_SERVICE_OTHER_LOCATION	8928	检测到其他文件夹的 PulseIndex 服务。请点击“更新服务”，改用当前便携目录的索引和数据。	PulseIndex is running from another folder. Select Update service to switch to this portable folder's index and data.

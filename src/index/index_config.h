@@ -98,6 +98,9 @@ bool ProtectIndexDirectory(const std::wstring& path);
 // Service exit code when the configured index folder is readable by other users
 // and holds entries the host does not own, so it cannot be made private.
 inline constexpr unsigned long kIndexDirectoryNotPrivate = 1338; // ERROR_INVALID_SECURITY_DESCR
+// The installed PulseIndex service runs from another folder, so its
+// configuration cannot be changed through this portable copy's data root.
+inline constexpr unsigned long kIndexServiceNeedsUpdate = 1339;
 std::wstring UserIndexRoot();
 std::wstring MachineConfigPath();
 

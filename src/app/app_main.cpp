@@ -2512,7 +2512,9 @@ LRESULT CALLBACK WndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
                 if (ShellTagHeadlessLaunch()) g_servicesDeferred = true;
                 else StartSearchServices(*s);
             }
-            s->settings.SetServiceInstalled(s->index.ServiceInstalled());
+            const bool installed = s->index.ServiceInstalled();
+            s->settings.SetServiceInstalled(installed);
+            s->settings.SetServiceMismatch(installed && s->index.ServiceExecutableMismatch());
             app::SettingsController::UiCallbacks settings_callbacks;
             settings_callbacks.pick_image = [s](std::wstring& path) {
                 return PickImageFile(app::CurrentWindow(*s), path);
@@ -5066,7 +5068,9 @@ LRESULT CALLBACK WndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, 
             if (!result->ok && result->error.empty() && result->task.kind ==
                     app::SettingsTaskKind::DiagnosticsExport)
                 result->error = l10n::Get(l10n::StringId::DiagnosticsExportFailed);
-            const auto effect = s->settings.CompleteTask(*result, s->index.ServiceInstalled());
+            const bool installed = s->index.ServiceInstalled();
+            const auto effect = s->settings.CompleteTask(*result, installed);
+            s->settings.SetServiceMismatch(installed && s->index.ServiceExecutableMismatch());
             if (app::IsSettingsTransferTask(result->task.kind))
                 FinishSettingsTransfer(app::CurrentWindow(*s), *result);
             if (result->task.kind == app::SettingsTaskKind::LegacyImport) {

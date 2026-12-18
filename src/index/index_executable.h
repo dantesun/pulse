@@ -18,6 +18,25 @@ namespace pulse::index {
 
 inline constexpr std::wstring_view kIndexExecutableName = L"Pulse.Index.exe";
 
+inline std::wstring CurrentIndexProcessPath() {
+    std::wstring path(32768, L'\0');
+    const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+    if (!length || length >= path.size()) return {};
+    path.resize(length);
+    return path;
+}
+
+// BINARY_PATH_NAME and GetModuleFileNameW both use absolute Win32 paths; only
+// slash style and letter case may differ between the service and this process.
+inline bool SameExecutablePath(std::wstring_view left, std::wstring_view right) {
+    if (left.empty() || right.empty() || left.size() != right.size()) return false;
+    for (size_t i = 0; i < left.size(); ++i) {
+        auto normalize = [](wchar_t ch) { return ch == L'/' ? L'\\' : static_cast<wchar_t>(towlower(ch)); };
+        if (normalize(left[i]) != normalize(right[i])) return false;
+    }
+    return true;
+}
+
 // Executable path from a service BINARY_PATH_NAME, e.g.
 // "\"C:\\Program Files\\Pulse\\Pulse.Index.exe\" --service". Unquoted paths with
 // spaces are accepted. Empty unless the image is named Pulse.Index.exe.
@@ -61,6 +80,16 @@ inline std::wstring InstalledServiceCommand(const wchar_t* service_name) {
     }
     CloseServiceHandle(scm);
     return command;
+}
+
+// True when the installed service points at another Pulse.Index.exe than this
+// process. Used by the helper before changing configuration in its own data root.
+inline bool InstalledServiceRunsOtherIndexExecutable(const wchar_t* service_name) {
+    const std::wstring command = InstalledServiceCommand(service_name);
+    if (command.empty()) return false;
+    const std::wstring installed = IndexExecutableFromServiceCommand(command);
+    if (installed.empty()) return true;
+    return !SameExecutablePath(installed, CurrentIndexProcessPath());
 }
 
 // sibling: Pulse.Index.exe next to the running pulse.exe. service_command: the

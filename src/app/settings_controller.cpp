@@ -1870,7 +1870,7 @@ void SettingsController::IndexAction(int action) {
     }
     if ((action != 0 && action != 2) || !ui_.task_completion) return;
     std::wstring path;
-    const bool set_path = action == 2 && index_->ServiceMode();
+    const bool set_path = action == 2 && index_->ServiceMode() && !service_mismatch_;
     if (set_path && (!ui_.pick_folder ||
         !ui_.pick_folder(path, l10n::Get(l10n::StringId::SettingsPickStorage).c_str()))) return;
     ClearError();

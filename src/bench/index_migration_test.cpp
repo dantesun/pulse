@@ -39,6 +39,13 @@ int main() {
     write(source / L"v9/0123456789abcdef/my-notes.txt", "keep-user-data");
     write(source / L"my-file.txt", "keep-user-data");
     std::wstring error;
+    const auto occupied = root / L"occupied-target";
+    write(occupied / L"keep-user-file.txt", "not an index");
+    IndexMigration unowned;
+    check(!CopyIndexForMigration(source.wstring(), occupied.wstring(), unowned, error, true) &&
+          unowned.failure == kIndexDirectoryNotPrivate &&
+          fs::exists(occupied / L"keep-user-file.txt") && fs::exists(source / base),
+          "target with unowned files reports a privacy failure without touching it");
     IndexMigration migration;
     check(!CopyIndexForMigration(source.wstring(), (source / L"nested").wstring(), migration, error), "nested target rejected");
     check(ResolveIndexMigrationTarget(L"D:\\") == L"D:\\Index", "drive root resolves to Index child");

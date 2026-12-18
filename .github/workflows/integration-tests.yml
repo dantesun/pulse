@@ -88,7 +88,9 @@ jobs:
             pulse_file_dialog_runtime_entry_test `
             pulse_http_proxy_test `
             pulse_http_proxy_live_test `
-            pulse_index
+            pulse_index `
+            pulse_index_test `
+            pulse_index_migration_test
           if ($LASTEXITCODE -ne 0) { throw 'Integration build failed' }
 
       - name: Run file dialog and HTTP proxy integration tests
@@ -98,7 +100,9 @@ jobs:
             @{ exe = 'pulse_file_dialog_wrapper_test.exe'; args = @('--privacy') },
             @{ exe = 'pulse_file_dialog_runtime_entry_test.exe'; args = @('--privacy-policy-only') },
             @{ exe = 'pulse_http_proxy_test.exe'; args = @() },
-            @{ exe = 'pulse_http_proxy_live_test.exe'; args = @() }
+            @{ exe = 'pulse_http_proxy_live_test.exe'; args = @() },
+            @{ exe = 'pulse_index_test.exe'; args = @() },
+            @{ exe = 'pulse_index_migration_test.exe'; args = @() }
           )
           foreach ($test in $tests) {
             $path = Join-Path 'build-integration' $test.exe
@@ -137,10 +141,15 @@ jobs:
       - name: Verify portable PulseIndex service install and uninstall
         run: |
           $root = Join-Path $PWD 'bench_data/portable-index-service'
-          if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
-          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $oldRoot = Join-Path $PWD 'bench_data/portable-index-service-old'
+          foreach ($dir in @($root, $oldRoot)) {
+            if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          }
           $exe = Join-Path $root 'Pulse.Index.exe'
+          $oldExe = Join-Path $oldRoot 'Pulse.Index.exe'
           Copy-Item -LiteralPath 'build-integration/Pulse.Index.exe' -Destination $exe
+          Copy-Item -LiteralPath 'build-integration/Pulse.Index.exe' -Destination $oldExe
           if (Get-Service -Name 'PulseIndex' -ErrorAction SilentlyContinue) {
             throw 'PulseIndex already exists before the portable service test'
           }
@@ -166,6 +175,47 @@ jobs:
                 throw "Missing portable service data: PulseData\$relative"
               }
             }
+
+            # Simulate an upgraded portable copy whose service still points at a previous folder.
+            Stop-Service -Name PulseIndex -Force
+            & sc.exe config PulseIndex binPath= "`"$oldExe`" --service" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'Could not point PulseIndex at the older portable binary' }
+            Start-Service -Name PulseIndex
+            $oldService = Get-CimInstance Win32_Service -Filter "Name='PulseIndex'"
+            if ($oldService.PathName -notlike "*$oldExe*" -or $oldService.State -ne 'Running') {
+              throw "Older portable service fixture did not start: $($oldService.PathName) ($($oldService.State))"
+            }
+            $oldPid = $oldService.ProcessId
+
+            $blockedTarget = Join-Path $root 'blocked-move'
+            $blocked = Start-Process -FilePath $exe -ArgumentList @('--set-index-path', "`"$blockedTarget`"") -PassThru
+            if (-not $blocked.WaitForExit(60000)) {
+              $blocked.Kill()
+              throw 'Stale service index move check timed out'
+            }
+            if ($blocked.ExitCode -ne 1339) {
+              throw "Current portable helper changed an older service path (exit $($blocked.ExitCode))"
+            }
+            if (Test-Path -LiteralPath $blockedTarget) {
+              throw 'Stale service index move created a target before updating the service'
+            }
+
+            $update = Start-Process -FilePath $exe -ArgumentList '--install' -PassThru
+            if (-not $update.WaitForExit(60000)) {
+              $update.Kill()
+              throw 'Portable PulseIndex service update timed out'
+            }
+            if ($update.ExitCode -ne 0) { throw "Portable PulseIndex service update failed with $($update.ExitCode)" }
+            $updated = Get-CimInstance Win32_Service -Filter "Name='PulseIndex'"
+            if ($updated.PathName -notlike "*$expected*") {
+              throw "PulseIndex update kept the old binary: $($updated.PathName)"
+            }
+            if ($updated.State -ne 'Running') { throw "Updated PulseIndex is not running: $($updated.State)" }
+            if ($updated.ProcessId -eq $oldPid) { throw 'PulseIndex update did not restart the service process' }
+            $config = Get-Content -LiteralPath (Join-Path $data 'index-config.json') -Raw | ConvertFrom-Json
+            if ($config.index_path -ne (Join-Path $data 'Index')) {
+              throw "Updated service did not keep its index in PulseData: $($config.index_path)"
+            }
           }
           catch {
             $failed = $true
@@ -187,6 +237,8 @@ jobs:
               & sc.exe stop PulseIndex | Out-Null
               & sc.exe delete PulseIndex | Out-Null
             }
-            if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+            foreach ($dir in @($root, $oldRoot)) {
+              if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+            }
           }
           if ($failed) { throw 'Portable PulseIndex service verification failed' }

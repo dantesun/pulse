@@ -1,7 +1,9 @@
 #include "index_path_service.h"
 #include "index_config.h"
+#include "index_executable.h"
 #include "index_migration.h"
 #include "index_directory_security.h"
+#include "index_protocol.h"
 #include "index_service_start.h"
 #include <windows.h>
 #include <winsvc.h>
@@ -29,6 +31,7 @@ DWORD StopAndWait(SC_HANDLE service) {
 
 int ConfigureServiceIndexPath(const std::wstring& path) {
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    if (InstalledServiceRunsOtherIndexExecutable(kServiceName)) return kIndexServiceNeedsUpdate;
     IndexConfig previous;
     if (!LoadMachineConfig(previous, nullptr)) return ERROR_INVALID_DATA;
     if (SameIndexLocation(previous.index_path, path)) {

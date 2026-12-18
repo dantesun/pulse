@@ -158,7 +158,7 @@ bool CopyIndexForMigration(const std::wstring& source, const std::wstring& targe
         migration.target = to.wstring();
         if (a == b) {
             if (private_target && !ProtectIndexDirectory(to.wstring())) {
-                migration.failure = ERROR_ACCESS_DENIED;
+                migration.failure = kIndexDirectoryNotPrivate;
                 throw std::runtime_error("existing root is not private");
             }
             migration.failure = 0; return true;
@@ -178,7 +178,7 @@ bool CopyIndexForMigration(const std::wstring& source, const std::wstring& targe
         fs::create_directories(to);
         PrivateIndexDirectoryLock target_lock;
         if (private_target) {
-            migration.failure = ERROR_ACCESS_DENIED;
+            migration.failure = kIndexDirectoryNotPrivate;
             if (!target_lock.Acquire(to) || !ProtectIndexDirectory(to.wstring()))
                 throw std::runtime_error("target is not private");
         }
@@ -212,7 +212,7 @@ bool CopyIndexForMigration(const std::wstring& source, const std::wstring& targe
             if (!Matches(new_file, file) || !Matches(old_file, file)) throw std::runtime_error("verification failed");
         }
         if (private_target && !security::PrivateTree(to.wstring())) {
-            migration.failure = ERROR_ACCESS_DENIED;
+            migration.failure = kIndexDirectoryNotPrivate;
             throw std::runtime_error("target permissions changed");
         }
         migration.failure = 0;

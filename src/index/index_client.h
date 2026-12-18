@@ -68,6 +68,10 @@ public:
     bool TakeResult(uint32_t id, SearchResult& out);
 
     bool ServiceInstalled() const;
+    // True when PulseIndex is registered from a different Pulse.Index.exe
+    // (for example an older portable folder). Portable copies must not talk
+    // to it: its pipe reads that folder's configuration and index instead.
+    bool ServiceExecutableMismatch() const;
     bool RequestInstallService(); // one UAC via runas --install
 
     static std::wstring ExePath();
