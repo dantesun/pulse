@@ -1,4 +1,5 @@
 #include "../index/index_migration.h"
+#include "../index/index_config.h"
 #include "../common/command_line.h"
 #include <windows.h>
 #include <shellapi.h>
