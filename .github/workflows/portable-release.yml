@@ -116,13 +116,17 @@ jobs:
             deleting this folder, stop Pulse and run "Pulse.Index.exe --uninstall"
             from this folder in an elevated command prompt.
 
-          Independent HTTP proxy:
-          - Set the environment variable PULSE_HTTP_PROXY=http://127.0.0.1:7890
-            before starting Pulse (this takes precedence), or
-          - edit PulseData\packs\packs.json and add
-            "http_proxy": "http://127.0.0.1:7890" (or "host:port").
-          When set, all Pulse WinHTTP requests use that HTTP proxy and do not use
-          the Windows system proxy. SOCKS5 is not supported by WinHTTP.
+          Independent HTTP proxy and diagnostics:
+          - Open Settings > About & diagnostics > Network & proxy to set or
+            clear an HTTP proxy. Pulse saves it in PulseData\packs\packs.json.
+          - You can also set PULSE_HTTP_PROXY=http://127.0.0.1:7890 before
+            starting Pulse; this environment variable takes precedence.
+          When set, all Pulse WinHTTP requests use that HTTP proxy instead of the
+          Windows system proxy, and Git processes launched by Pulse inherit it.
+          The same card controls the sanitized network log at
+          PulseData\logs\network.jsonl (rotates above 2 MiB). SOCKS5, external
+          browsers, stdio MCP servers and extension child processes are not
+          controlled by this setting.
 
           Privacy mode:
           - Enable Privacy mode in Settings > File operations to stop recording
@@ -163,7 +167,7 @@ jobs:
             & gh release upload $tag $zip.FullName $hash --clobber
           } else {
             & gh release create $tag $zip.FullName $hash `
-              --title "Pulse $version portable (custom HTTP proxy, privacy mode)" `
-              --notes "Portable Windows x64 build from this fork. Includes the independent HTTP proxy configuration and Privacy mode. Privacy mode stops Pulse history recording and, while enabled, prevents file dialog results from being added to Windows recommended items. This release is published after the Windows integration tests pass. See PORTABLE-README.txt in the ZIP."
+              --title "Pulse $version portable (portable data, PulseIndex service, network diagnostics)" `
+              --notes "Portable Windows x64 build from this fork. Keeps settings, history, caches, logs, state and optional index data in PulseData beside pulse.exe, with explicit legacy data import. Includes portable PulseIndex service install/uninstall, HTTP proxy and sanitized network log settings under Settings > About & diagnostics, HTTP proxy propagation to Git processes launched by Pulse, and Privacy mode. Published after the Windows integration tests pass. See PORTABLE-README.txt in the ZIP."
           }
           if ($LASTEXITCODE -ne 0) { throw 'Publishing the portable release failed' }
